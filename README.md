@@ -10,8 +10,8 @@ Gordon's Legacy is a from-scratch, GPL-licensed rewrite so that his work stays a
 
 > **Status: in development.** The "GRT Traditional" engine reproduces GRT's results to machine
 > precision on every reference load, and the [site](https://annoyingtechnology.github.io/gordons-legacy/)
-> opens, edits and simulates GRT load files. The first build is published as
-> [v2026.10.15](https://github.com/AnnoyingTechnology/gordons-legacy/releases/tag/v2026.10.15), as one
+> opens, edits and simulates GRT load files. The latest build is published as
+> [v2026.11.05](https://github.com/AnnoyingTechnology/gordons-legacy/releases/tag/v2026.11.05), as one
 > HTML file you can keep. **Its pressure predictions have not been checked against measured pressures:
 > don't develop loads with it yet.** Progress: [docs/PROGRESS.md](docs/PROGRESS.md), plan:
 > [docs/PLAN.md](docs/PLAN.md).
