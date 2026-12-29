@@ -5,12 +5,12 @@
  *     node tools/validation/pressure-evidence.ts
  *
  * It runs the study on the committed published rows with the community components alone, as the
- * application has them, and keeps the piezoelectric conditions both engines simulate: crusher readings
+ * application has them, and keeps the piezoelectric conditions every engine simulates: crusher readings
  * are no pressure, and a source that states no method is not scored either (issue #31's protocol).
  * Run it again after the study's inputs change; a test fails while the table is out of date.
  */
 import { writeFileSync } from 'node:fs';
-import { grtTraditional, researchEngine, type Engine } from '@gordons-legacy/engine';
+import { biVerified, grtTraditional, researchEngine, type Engine } from '@gordons-legacy/engine';
 import { powderModelKey, type PressureEvidence, type PressureEvidenceTable } from '../../packages/app/src/analysis/pressure-evidence.ts';
 import { communityPool, findPowder, type ComponentPool } from './pressure/component-pool.ts';
 import type { PressureCondition, PressureSource } from './pressure/conditions.ts';
@@ -19,7 +19,7 @@ import { PUBLISHED_CONDITIONS, readConditionsFile } from './pressure.ts';
 
 export const EVIDENCE_TABLE = new URL('../../packages/app/src/data/pressure-evidence.json', import.meta.url);
 
-const ENGINES: [Engine, Engine] = [grtTraditional, researchEngine];
+const ENGINES: readonly Engine[] = [grtTraditional, researchEngine, biVerified];
 
 /**
  * The study's records of each engine against each powder model it could simulate, one per document.
@@ -58,7 +58,7 @@ export function evidenceTable(conditions: PressureCondition[], sources: Pressure
     };
   };
   return {
-    note: 'Made by tools/validation/pressure-evidence.ts from tools/validation/pressure/published-conditions.json.gz; piezoelectric conditions both engines simulate, community components alone; one record per document, each charge series counted once in the mean.',
+    note: 'Made by tools/validation/pressure-evidence.ts from tools/validation/pressure/published-conditions.json.gz; piezoelectric conditions every engine simulates, community components alone; one record per document, each charge series counted once in the mean.',
     models: [...models.entries()]
       .sort(([, a], [, b]) => `${a.maker} ${a.product}`.localeCompare(`${b.maker} ${b.product}`))
       .map(([key, model]) => ({

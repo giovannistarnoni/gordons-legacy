@@ -7,7 +7,7 @@ absence. Results and their limits are written up in `docs/model/validation.md`.
 |---|---|
 | `node tools/validation/chronograph.ts [--engine research-1] <loads…>` | Simulated against measured muzzle velocities stored in `.grtload` or JSON loads |
 | `node tools/validation/pressure-evidence.ts` | Writes the table of what the study has seen of each powder model, which the application shows beside a load (`packages/app/src/data/pressure-evidence.json`); run it after the study's inputs change |
-| `node tools/validation/pressure.ts [--rs14 <pdf> --western <pdf> --hodgdon-m1 <pdf> --hodgdon-subsonic <pdf> --hodgdon-manual <pdf> [--export <file>]] [--components <folder>] [--details]` | The pressure study of issue #31: both engines against published pressure measurements |
+| `node tools/validation/pressure.ts [--rs14 <pdf> --western <pdf> --hodgdon-m1 <pdf> --hodgdon-subsonic <pdf> --hodgdon-manual <pdf> [--export <file>]] [--components <folder>] [--details]` | The pressure study of issue #31: the engines against published pressure measurements |
 
 ## `pressure/`, the pressure study
 
@@ -18,7 +18,7 @@ absence. Results and their limits are written up in `docs/model/validation.md`.
 | `condition-load.ts` | The load a condition describes, with the provenance of every input; nothing substituted |
 | `projectile-specifications.ts` | Bullet lengths published by makers, or listed by retailers, for bullets the corpus lacks |
 | `scoring.ts` | Log ratios, the asymmetric loss, series counted once, the paired comparison |
-| `study.ts` | Runs the conditions through both engines, pairing, pressure bands, the sensitivity perturbations |
+| `study.ts` | Runs the conditions through every engine, pairing, pressure bands, the sensitivity perturbations |
 | `sources/` | One reader per published document (Reload Swiss RS14, Western Powders guide 8.0, Hodgdon's M1 Garand and subsonic sheets, Hodgdon's 2025 Annual Manual) |
 
 The rows the readers took from the documents are committed in `pressure/published-conditions.json.gz` (gzipped),

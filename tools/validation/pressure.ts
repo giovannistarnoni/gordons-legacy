@@ -1,5 +1,5 @@
 /**
- * The pressure study (issues #22 and #31): both engines against published pressure measurements, on
+ * The pressure study (issues #22 and #31): the engines against published pressure measurements, on
  * identical inputs, scored by the protocol fixed in #31 before any data was seen.
  *
  *     node tools/validation/pressure.ts [--rs14 <RS14 datasheet.pdf>] [--western <Western guide 8.0.pdf>]
@@ -21,7 +21,7 @@
  *   (`{ "sources": [...], "conditions": [...] }`).
  * - `--components`: a folder of GRT files (`.grtload`, `.caliber`, `.propellant`, `.projectile`) whose
  *   components join the community corpus. They stay on your machine; `not_mine` folders are skipped.
- * - `--details`: every condition with its inputs and both engines' results.
+ * - `--details`: every condition with its inputs and the engines' results.
  * - `--json`: the derived results (log ratios, statuses, input provenance), without the published values.
  *
  * Velocity agreement alone never qualifies an engine: a model can match velocities with pressures that
@@ -32,7 +32,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { grtTraditional, researchEngine, type Engine } from '@gordons-legacy/engine';
+import { biVerified, grtTraditional, researchEngine, type Engine } from '@gordons-legacy/engine';
 import { units } from '@gordons-legacy/formats';
 import { addLocalFiles, communityPool, type ComponentPool } from './pressure/component-pool.ts';
 import type { PressureCondition, PressureSource } from './pressure/conditions.ts';
@@ -44,7 +44,8 @@ import { RS14_SOURCE, rs14Conditions } from './pressure/sources/reload-swiss-rs1
 import { WESTERN_8_SOURCE, westernConditions } from './pressure/sources/western-powders-8.ts';
 import { PERTURBATIONS, runConditions, summarizeStudy, type ConditionResult, type GroupSummary } from './pressure/study.ts';
 
-const ENGINES: [Engine, Engine] = [grtTraditional, researchEngine];
+/** The engines scored, in order; the first is the reference every paired difference is taken against. */
+const ENGINES: readonly Engine[] = [grtTraditional, researchEngine, biVerified];
 
 interface Arguments {
   rs14?: string;
@@ -134,27 +135,28 @@ function percent(summary: LogRatioSummary | undefined, field: 'geometricMeanBias
 }
 
 function printGroup(summary: GroupSummary): void {
-  const [first, second] = summary.pressure;
-  const counted = first ?? second;
+  const counted = summary.pressure.find((pressure) => pressure !== undefined);
   console.log(`\n${summary.group}: ${counted?.conditions ?? 0} conditions in ${counted?.series ?? 0} series`);
   ENGINES.forEach((engine, index) => {
     const pressure = summary.pressure[index];
     const velocity = summary.velocity[index];
     console.log(
-      `  ${engine.name.padEnd(22)} pressure: bias ${percent(pressure, 'geometricMeanBias').padStart(8)}, ` +
+      `  ${engine.name.padEnd(26)} pressure: bias ${percent(pressure, 'geometricMeanBias').padStart(8)}, ` +
         `median ${percent(pressure, 'median').padStart(8)}, range ${percent(pressure, 'lowest')} to ${percent(pressure, 'highest')}, ` +
         `under-predicted in ${pressure ? (pressure.underPredicted * 100).toFixed(0) : '—'} % of series, ` +
         `loss L5 ${pressure ? pressure.loss.factor5.toFixed(3) : '—'} (L2 ${pressure ? pressure.loss.factor2.toFixed(3) : '—'}, L10 ${pressure ? pressure.loss.factor10.toFixed(3) : '—'}), ` +
         `mean |log error| ${pressure ? pressure.meanAbsoluteLogError.toFixed(3) : '—'}` +
-        `\n  ${''.padEnd(22)} velocity: bias ${percent(velocity, 'geometricMeanBias').padStart(8)}, median ${percent(velocity, 'median').padStart(8)}`,
+        `\n  ${''.padEnd(26)} velocity: bias ${percent(velocity, 'geometricMeanBias').padStart(8)}, median ${percent(velocity, 'median').padStart(8)}`,
     );
   });
-  for (const [factor, difference] of summary.lossDifferences) {
-    if (!difference) continue;
-    console.log(
-      `  paired L${factor}(${ENGINES[1].name}) − L${factor}(${ENGINES[0].name}): ${difference.mean.toFixed(3)}, ` +
-        `exploratory 95 % interval over ${difference.series} series ${difference.low.toFixed(3)} to ${difference.high.toFixed(3)} (negative favours ${ENGINES[1].name})`,
-    );
+  for (const { second, factors } of summary.pairDifferences) {
+    for (const [factor, difference] of factors) {
+      if (!difference) continue;
+      console.log(
+        `  paired L${factor}(${ENGINES[second]!.name}) − L${factor}(${ENGINES[0]!.name}): ${difference.mean.toFixed(3)}, ` +
+          `exploratory 95 % interval over ${difference.series} series ${difference.low.toFixed(3)} to ${difference.high.toFixed(3)} (negative favours ${ENGINES[second]!.name})`,
+      );
+    }
   }
 }
 
@@ -172,7 +174,7 @@ function printSensitivity(conditions: PressureCondition[], pool: ComponentPool, 
     return {
       name: perturbation.name,
       lost: pairedIds.size - common.length,
-      summaries: summarizeStudy(common, sources).filter((summary) => !summary.group.includes(',')),
+      summaries: summarizeStudy(common, sources, ENGINES.length).filter((summary) => !summary.group.includes(',')),
     };
   });
   for (const group of rows[0]!.summaries.map((summary) => summary.group)) {
@@ -181,9 +183,14 @@ function printSensitivity(conditions: PressureCondition[], pool: ComponentPool, 
       const summary = summaries.find((candidate) => candidate.group === group);
       if (!summary) continue;
       const bias = summary.pressure.map((pressure) => percent(pressure, 'geometricMeanBias').padStart(8)).join('  ');
-      const difference = summary.lossDifference ? `${summary.lossDifference.mean.toFixed(3)} (${summary.lossDifference.low.toFixed(3)} to ${summary.lossDifference.high.toFixed(3)})` : '—';
+      const differences = summary.pairDifferences
+        .map(({ factors }) => {
+          const primary = factors.find(([factor]) => factor === 5)?.[1];
+          return primary ? `${primary.mean.toFixed(3)} (${primary.low.toFixed(3)} to ${primary.high.toFixed(3)})` : '—';
+        })
+        .join(' · ');
       const dropped = lost > 0 ? `  (${lost} baseline conditions no longer paired)` : '';
-      console.log(`    ${name.padEnd(40)} pressure bias ${bias}   paired L5 difference ${difference}${dropped}`);
+      console.log(`    ${name.padEnd(40)} pressure bias ${bias}   paired L5 vs ${ENGINES[0]!.name}: ${differences}${dropped}`);
     }
   }
 }
@@ -197,7 +204,7 @@ function printDetails(results: ConditionResult[]): void {
     }
     for (const input of result.inputs) console.log(`  ${input.status.padEnd(13)} ${input.path}: ${input.note}`);
     result.outcomes.forEach((outcome, index) => {
-      const name = ENGINES[index]!.name.padEnd(22);
+      const name = ENGINES[index]!.name.padEnd(26);
       if ('refused' in outcome) return console.log(`  ${name} refused: ${outcome.refused.join(', ')}`);
       const pressure = result.condition.pressure ? ` (${signed(logRatio(outcome.pressure, result.condition.pressure.value))})` : '';
       const velocity = result.condition.velocity ? ` (${signed(logRatio(outcome.velocity, result.condition.velocity.value))})` : '';
@@ -274,13 +281,13 @@ function main(): void {
   }
 
   const results = runConditions(conditions, pool, ENGINES);
-  const summaries = summarizeStudy(results, sources);
+  const summaries = summarizeStudy(results, sources, ENGINES.length);
   const count = (status: ConditionResult['status']) => results.filter((result) => result.status === status).length;
   console.log(`Pressure study: ${conditions.length} conditions from ${sources.map((source) => source.id).join(', ')}`);
-  console.log(`  paired (both engines simulate them): ${count('paired')}`);
+  console.log(`  paired (every engine simulates them): ${count('paired')}`);
   console.log(`  unpaired (one engine refuses; never scored, since that would reward refusing): ${count('unpaired')}`);
   console.log(`  missing (a component or input we don't have): ${count('missing')}`);
-  console.log(`R1's pressure is its breech pressure; GRT Traditional's is its single chamber pressure.`);
+  console.log(`R1's pressure is its breech pressure; GRT Traditional's and BI Verified's are the single chamber peak.`);
   for (const summary of summaries) printGroup(summary);
 
   const reasons = new Map<string, number>();

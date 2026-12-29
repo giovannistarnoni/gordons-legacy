@@ -314,26 +314,26 @@ describe('paired eligibility', () => {
   });
   const refusing: Engine = { id: 'refusing', name: 'refusing', simulate: () => ({ ok: false, problems: [{ code: 'not-modelled', path: '' }] }) };
 
-  it('scores a condition only when both engines simulate it, and keeps the refusal visible', () => {
+  it('scores a condition only when every engine simulates it, and keeps the refusal visible', () => {
     const results = runConditions([condition()], pool, [fixed('first', 1900e5), refusing]);
     expect(results[0]).toMatchObject({ status: 'unpaired', outcomes: [{ pressure: 1900e5 }, { refused: ['not-modelled'] }] });
-    const [summary] = summarizeStudy(results, [SOURCE]);
+    const [summary] = summarizeStudy(results, [SOURCE], 2);
     // An engine that refuses the hard loads must not score better on what remains.
     expect(summary!.pressure).toEqual([undefined, undefined]);
   });
 
   it('compares the two engines on the same paired conditions', () => {
     const results = runConditions([condition()], pool, [fixed('exact', 1900e5), fixed('cool', 1710e5)]);
-    const [summary] = summarizeStudy(results, [SOURCE]);
+    const [summary] = summarizeStudy(results, [SOURCE], 2);
     expect(summary!.group).toBe('piezoelectric');
     expect(summary!.pressure[0]!.geometricMeanBias).toBeCloseTo(0, 10);
     expect(summary!.pressure[1]!.geometricMeanBias).toBeCloseTo(-10, 10);
-    expect(summary!.lossDifference!.mean).toBeCloseTo(asymmetricLoss(Math.log(0.9)), 12);
+    expect(summary!.pairDifferences[0]!.factors[0]![1]!.mean).toBeCloseTo(asymmetricLoss(Math.log(0.9)), 12);
   });
 
   it('reports conditions the powder model was fitted to apart, never as evidence', () => {
     const fitted = runConditions([condition({ id: 'fitted', series: 'fitted', fitting: 'known-overlap' })], pool, [fixed('a', 1900e5), fixed('b', 1900e5)]);
-    const groups = summarizeStudy(fitted, [SOURCE]).map((summary) => summary.group);
+    const groups = summarizeStudy(fitted, [SOURCE], 2).map((summary) => summary.group);
     expect(groups).toEqual(['piezoelectric, powder model fitted to these conditions (not evidence)']);
   });
 
@@ -353,7 +353,7 @@ describe('the published rows, as committed (maintainer, 2026-11-03)', () => {
   // themselves, with the community components alone. A change to an engine or to the study shows here.
   const { sources, conditions } = readConditionsFile(PUBLISHED_CONDITIONS);
   const results = runConditions(conditions, communityPool(), [grtTraditional, researchEngine]);
-  const piezoelectric = summarizeStudy(results, sources).find((summary) => summary.group === 'piezoelectric')!;
+  const piezoelectric = summarizeStudy(results, sources, 2).find((summary) => summary.group === 'piezoelectric')!;
 
   it('holds every row of the five documents, each citing its source', () => {
     expect(sources.map((source) => source.id)).toEqual(['reload-swiss-rs14-2023', 'western-powders-8.0', 'hodgdon-m1-garand', 'hodgdon-subsonic', 'hodgdon-annual-manual-2025']);

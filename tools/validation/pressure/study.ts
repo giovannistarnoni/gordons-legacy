@@ -1,5 +1,5 @@
 /**
- * Runs the pressure study: every condition simulated by both engines with identical inputs, the paired
+ * Runs the pressure study: every condition simulated by every engine with identical inputs, the paired
  * eligibility worked out, and the statistics of `scoring.ts` computed per measurement method and per
  * pressure band. Pure: reading documents and printing are the command's (`../pressure.ts`).
  */
@@ -18,12 +18,13 @@ export type ConditionResult =
   | { condition: PressureCondition; status: 'missing'; missing: string[] }
   | {
       condition: PressureCondition;
-      /** `paired` when both engines simulated it; only those are compared. */
+      /** `paired` when every engine simulated it; only those are compared. */
       status: 'paired' | 'unpaired';
       inputs: InputRecord[];
       /** The cartridge's maximum pressure in the caliber definition, Pa, and its standard. */
       limit: { pressure: number; standard: string };
-      outcomes: [EngineOutcome, EngineOutcome];
+      /** One outcome per engine, in the study's engine order. */
+      outcomes: EngineOutcome[];
     };
 
 /** The methods scored against the engines, and how the rest are grouped in the report. */
@@ -103,17 +104,17 @@ export const PERTURBATIONS: Perturbation[] = [
   { name: "shot start, high end of GRT's range", shotStart: 'high', adjust: (load) => load },
 ];
 
-export function runConditions(conditions: PressureCondition[], pool: ComponentPool, engines: [Engine, Engine], perturbation: Perturbation = PERTURBATIONS[0]!): ConditionResult[] {
+export function runConditions(conditions: PressureCondition[], pool: ComponentPool, engines: readonly Engine[], perturbation: Perturbation = PERTURBATIONS[0]!): ConditionResult[] {
   return conditions.map((condition) => {
     const built = conditionLoad(condition, pool, perturbation.shotStart);
     if ('missing' in built) return { condition, status: 'missing', missing: built.missing };
     const load = perturbation.adjust(built.load, built.inputs);
-    const outcomes = engines.map((engine): EngineOutcome => {
+    const outcomes: EngineOutcome[] = engines.map((engine) => {
       const result = engine.simulate(load);
       return result.ok
         ? { pressure: result.simulation.maxPressure, velocity: result.simulation.muzzleVelocity }
         : { refused: result.problems.map((problem) => problem.code) };
-    }) as [EngineOutcome, EngineOutcome];
+    });
     const definition = built.load.cartridge.definition;
     return {
       condition,
@@ -128,43 +129,46 @@ export function runConditions(conditions: PressureCondition[], pool: ComponentPo
 /** The statistics of one group of paired conditions. */
 export interface GroupSummary {
   group: string;
-  /** Pressure log ratios per engine. */
-  pressure: [LogRatioSummary | undefined, LogRatioSummary | undefined];
+  /** Pressure log ratios per engine, in the study's engine order. */
+  pressure: Array<LogRatioSummary | undefined>;
   /** Velocity log ratios per engine. */
-  velocity: [LogRatioSummary | undefined, LogRatioSummary | undefined];
-  /** L(second) − L(first) at factor 5, the primary comparison; negative favours the second engine. */
-  lossDifference: ReturnType<typeof pairedLossDifference>;
-  /** The same at the factors 5, 2 and 10, as #31 asks the policy choice to be shown. */
-  lossDifferences: Array<[number, ReturnType<typeof pairedLossDifference>]>;
+  velocity: Array<LogRatioSummary | undefined>;
+  /**
+   * One entry per engine but the first (the reference): the paired loss difference L(engine) − L(reference)
+   * at the factors 5 (primary), 2 and 10, as #31 asks the policy choice to be shown.
+   */
+  pairDifferences: Array<{ second: number; factors: Array<[number, ReturnType<typeof pairedLossDifference>]> }>;
 }
 
 type Simulated = { pressure: number; velocity: number };
-type Paired = Exclude<ConditionResult, { status: 'missing' }> & { status: 'paired'; outcomes: [Simulated, Simulated] };
+type Paired = Exclude<ConditionResult, { status: 'missing' }> & { status: 'paired'; outcomes: Simulated[] };
 
 function isPaired(result: ConditionResult): result is Paired {
   return result.status === 'paired';
 }
 
-export function summarizeGroup(group: string, results: ConditionResult[]): GroupSummary {
+export function summarizeGroup(group: string, results: ConditionResult[], engineCount: number): GroupSummary {
   const simulated = results.filter(isPaired);
   const withPressure = simulated.filter((result) => result.condition.pressure);
   const withVelocity = simulated.filter((result) => result.condition.velocity);
-  const pressureRatios = (engine: 0 | 1) =>
-    withPressure.map((result) => ({ series: result.condition.series, value: logRatio(result.outcomes[engine].pressure, result.condition.pressure!.value) }));
-  const velocityRatios = (engine: 0 | 1) =>
-    withVelocity.map((result) => ({ series: result.condition.series, value: logRatio(result.outcomes[engine].velocity, result.condition.velocity!.value) }));
-  const paired = withPressure.map((result) => ({
-    series: result.condition.series,
-    first: logRatio(result.outcomes[0].pressure, result.condition.pressure!.value),
-    second: logRatio(result.outcomes[1].pressure, result.condition.pressure!.value),
-  }));
-  const lossDifferences = [5, 2, 10].map((factor): [number, ReturnType<typeof pairedLossDifference>] => [factor, pairedLossDifference(paired, factor)]);
+  const pressureRatios = (engine: number) =>
+    withPressure.map((result) => ({ series: result.condition.series, value: logRatio(result.outcomes[engine]!.pressure, result.condition.pressure!.value) }));
+  const velocityRatios = (engine: number) =>
+    withVelocity.map((result) => ({ series: result.condition.series, value: logRatio(result.outcomes[engine]!.velocity, result.condition.velocity!.value) }));
+  const pairDifferences: GroupSummary['pairDifferences'] = [];
+  for (let second = 1; second < engineCount; second++) {
+    const paired = withPressure.map((result) => ({
+      series: result.condition.series,
+      first: logRatio(result.outcomes[0]!.pressure, result.condition.pressure!.value),
+      second: logRatio(result.outcomes[second]!.pressure, result.condition.pressure!.value),
+    }));
+    pairDifferences.push({ second, factors: [5, 2, 10].map((factor): [number, ReturnType<typeof pairedLossDifference>] => [factor, pairedLossDifference(paired, factor)]) });
+  }
   return {
     group,
-    pressure: [summarize(pressureRatios(0)), summarize(pressureRatios(1))],
-    velocity: [summarize(velocityRatios(0)), summarize(velocityRatios(1))],
-    lossDifference: lossDifferences[0]![1],
-    lossDifferences,
+    pressure: Array.from({ length: engineCount }, (_, engine) => summarize(pressureRatios(engine))),
+    velocity: Array.from({ length: engineCount }, (_, engine) => summarize(velocityRatios(engine))),
+    pairDifferences,
   };
 }
 
@@ -176,7 +180,7 @@ export function summarizeGroup(group: string, results: ConditionResult[]): Group
  * suspected of it are shown apart too, and the method's group once more with them included, since the
  * suspicion came from their results (post hoc) and must not decide the comparison on its own.
  */
-export function summarizeStudy(results: ConditionResult[], sources: PressureSource[]): GroupSummary[] {
+export function summarizeStudy(results: ConditionResult[], sources: PressureSource[], engineCount: number): GroupSummary[] {
   const methodOfSource = (result: ConditionResult) => sources.find((source) => source.id === result.condition.source)?.method ?? 'not-stated';
   const methodOf = (result: ConditionResult) => methodGroup(methodOfSource(result));
   const fittingOf = (result: ConditionResult) => result.condition.fitting;
@@ -186,20 +190,20 @@ export function summarizeStudy(results: ConditionResult[], sources: PressureSour
     const ofMethod = results.filter((result) => methodOf(result) === group);
     const known = ofMethod.filter((result) => fittingOf(result) === 'known-overlap');
     const suspected = ofMethod.filter((result) => fittingOf(result) === 'suspected-overlap');
-    if (known.some(isPaired)) summaries.push(summarizeGroup(`${group}, powder model fitted to these conditions (not evidence)`, known));
+    if (known.some(isPaired)) summaries.push(summarizeGroup(`${group}, powder model fitted to these conditions (not evidence)`, known, engineCount));
     if (suspected.some(isPaired)) {
-      summaries.push(summarizeGroup(`${group}, possible fitting overlap only (set apart after seeing the results)`, suspected));
-      summaries.push(summarizeGroup(`${group}, including the possible fitting overlap`, ofMethod.filter((result) => fittingOf(result) !== 'known-overlap')));
+      summaries.push(summarizeGroup(`${group}, possible fitting overlap only (set apart after seeing the results)`, suspected, engineCount));
+      summaries.push(summarizeGroup(`${group}, including the possible fitting overlap`, ofMethod.filter((result) => fittingOf(result) !== 'known-overlap'), engineCount));
     }
     const inGroup = ofMethod.filter((result) => fittingOf(result) !== 'known-overlap' && fittingOf(result) !== 'suspected-overlap');
     if (inGroup.length === 0) continue;
-    summaries.push(summarizeGroup(group, inGroup));
+    summaries.push(summarizeGroup(group, inGroup, engineCount));
     // Each publication on its own as well: one laboratory's habits are not another's.
     const ids = [...new Set(inGroup.map((result) => result.condition.source))];
     if (ids.length > 1) {
       for (const id of ids) {
         const fromSource = inGroup.filter((result) => result.condition.source === id);
-        if (fromSource.some(isPaired)) summaries.push(summarizeGroup(`${group}, ${id}`, fromSource));
+        if (fromSource.some(isPaired)) summaries.push(summarizeGroup(`${group}, ${id}`, fromSource, engineCount));
       }
     }
     const bands: PressureBand[] = [NEAR_MAXIMUM, '3,000 bar or more', '2,000–3,000 bar', 'under 2,000 bar'];
@@ -208,7 +212,7 @@ export function summarizeStudy(results: ConditionResult[], sources: PressureSour
         (result) =>
           result.status !== 'missing' && result.condition.pressure && pressureBands(result.condition.pressure.value, result.limit, methodOfSource(result)).includes(band),
       );
-      if (inBand.some(isPaired)) summaries.push(summarizeGroup(`${group}, ${band}`, inBand));
+      if (inBand.some(isPaired)) summaries.push(summarizeGroup(`${group}, ${band}`, inBand, engineCount));
     }
   }
   return summaries;

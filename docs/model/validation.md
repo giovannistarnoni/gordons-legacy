@@ -203,6 +203,52 @@ below the reference does not establish safety; the review's "no flag" no longer 
 can tell; the engine help says neither engine has established accuracy for load development; and the
 notice links to this page. The 90 % trigger stays, as a display proximity only.
 
+### BI Verified joins the study (2026-12-30)
+
+The study was generalised from its two-engine pair to N engines: every engine simulates every condition
+with identical inputs, a condition is paired when **every** engine simulates it (all 126 stayed paired —
+BI refuses nothing the others simulate), and each engine but the first is compared against the first as
+the reference. `pressure-evidence.ts` writes the table engine by engine and the application shows the
+selected engine's records. BI's inputs are the loads' own GRT powder parameters, so this is BI scoring
+GRT's powder data, not its own 46 fitted powders.
+
+Piezoelectric conditions, 98 in 59 series (two laboratories), as run on 2026-12-30:
+
+| Engine | Bias | Median | Range | Under in | L5 | L2 | mean \|log err\| | V0 bias |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| GRT Traditional | +6,5 % | +5,4 % | −22,3 % to +46,6 % | 32 % | 0,269 | 0,166 | 0,132 | +1,2 % |
+| Research R1 | −14,8 % | −16,0 % | −28,5 % to +20,4 % | 93 % | 0,832 | 0,336 | 0,170 | −4,4 % |
+| BI Verified | **+2,0 %** | +1,9 % | −21,8 % to +44,9 % | 49 % | 0,278 | 0,149 | **0,106** | −7,9 % |
+
+Paired against GRT Traditional: L5(R1) − L5(GRT) = 0.562 (0.445 to 0.681) as before; **L5(BI) − L5(GRT)
+= 0.009 (−0.028 to 0.047)** — the intervals come to include zero at every factor: on asymmetric loss BI
+ties GRT Traditional, and its symmetric error is the smallest of the three. The tie is stable: under
+every sensitivity variant (case capacity ±2 %, bullet length ±0.5 mm, powder temperature ±5 °C, shot
+start at either end) the paired L5 difference stays between −0.019 and +0.027, while GRT−R1 stays
+clearly positive.
+
+Per source and band, where the three engines spread apart:
+
+- **Hodgdon 2025 manual (39 series):** GRT +6.4 %, R1 −13.0 %, BI +4.2 %; paired L5(BI) − L5(GRT) =
+  −0.039 (−0.067 to −0.014), clear of zero — on this source BI is measurably the better of the two.
+- **Western guide 8.0 (20 series):** GRT +6.6 %, R1 −18.2 %, BI −2.1 %; paired L5 0.102 (0.022 to
+  0.187) favours GRT slightly on loss while BI's bias and symmetric error (0.091) remain the smaller.
+- **Near the maximum (18 series):** GRT +9.1 %, R1 −16.9 %, **BI −0.2 %**, mean |log err| 0.052 against
+  GRT's 0.098: in the band where a handloader is in danger BI's bias vanishes and its scatter halves.
+- **Reload Swiss RS14 (3 series, method not stated):** the one group BI reads worst: +16.6 % against
+  GRT's +6.4 % and R1's +3.9 % (.308 subsonic, 450 mm barrel, 8 conditions).
+- **2,000–3,000 bar (7 series):** all three over-read (+22.0 %, +4.1 %, +20.8 %).
+
+Velocity is BI's weak side here: −7.9 % overall, −10.5 % near the maximum — consistently slower than
+both other engines on the same GRT powder parameters, where GRT Traditional reads +1.2 %. The
+subsonic-V5 caveats of the RS14 rows do not explain it; it is the same −7.9 % across sources.
+
+What this does not establish: superiority of any engine, predictive accuracy, or anything about a
+charge's safety — the same limits as the 2026-11-02 run (assumed inputs, two laboratories, intervals
+over those series only), and the powder models here are GRT's, fitted to unknown provenance. What it
+adds: a second independent model, reading GRT's powder data, lands within 2 % of published piezoelectric
+peaks overall and within 0.2 % near the maximum, while GRT reads 6.5 % over and R1 14.8 % under.
+
 ## Research engine R1
 
 See [research-engine.md](research-engine.md), First results: with GRT's powder data as is, R1's mean

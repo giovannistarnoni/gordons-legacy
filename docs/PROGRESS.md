@@ -53,6 +53,17 @@ powder models and bullet lengths the bottleneck; this is Phase 2's vehicle (add 
 **#35** open — R2 from first principles, *on hold* per the maintainer's 2026-11-02 comment ("R2 stays
 excluded"); check regularly, act only on a go-ahead. **#21** open — QR bench↔phone sync, backlog.
 
+**Phase 2, first result (2026-12-30): BI scored against the published pressures.** The study is
+generalised from its two-engine pair to N engines (reference = GRT Traditional; paired = every engine
+simulates; the 126 conditions all stayed paired). BI Verified on the 98 piezoelectric conditions (59
+series): **bias +2,0 %** (GRT +6,5 %, R1 −14,8 %), smallest symmetric error (mean |log err| 0,106),
+**near the maximum −0,2 %** with half GRT's scatter; paired L5(BI) − L5(GRT) = 0,009 (−0,028 to 0,047),
+a tie at every factor and every sensitivity variant; on Hodgdon's manual alone BI is measurably better
+(−0,039, −0,067 to −0,014). Weak side: velocity −7,9 %, consistently. Section in
+`docs/model/validation.md`; the evidence table now carries BI and the app shows it for the selected
+engine. 1.071/1.071 tests. Next: GRT as capture oracle (i686 stack), chrono data if Giovanni has any,
+then powder fits (BI's 46 vs GRT's 227 — the corpus loads' powders are GRT's).
+
 Next: Phase 2 validation — generalise the pressure harness to N engines and score BI against the 126
 published conditions (no extra data needed), GRT as capture oracle once the i686 stack runs, chrono data
 if Giovanni has any; then powder fits.
@@ -143,6 +154,7 @@ Reverse-engineering workspace (local, never committed; procedure in `docs/model/
 
 | Date | Decision | By |
 |---|---|---|
+| 2026-12-30 | The pressure study takes N engines: GRT Traditional stays the reference every paired loss difference is taken against, a condition is paired when every engine simulates it, and the application's evidence table is keyed by engine id so the review shows the selected engine's records. BI joins as the third engine. | Agent (issue #22/#31 protocol, extended) |
 | 2026-12-30 | The app's engine choice offers all three engines. An alternative to GRT Traditional carries "(not validated)" in its own name (R1's convention, BI follows it) and one neutral warning banner covers whichever alternative is selected; the banner no longer quotes R1's measured-under-peak behaviour. | Agent (R1 precedent) |
 | 2026-12-30 | Upstream issues triaged for the fork: #22 is Phase 2's vehicle — generalise `tools/validation/pressure.ts` from its two-engine pair to N engines and score BI against the published piezo conditions; #35 (R2) stays on hold until the maintainer's go-ahead; #21 backlog. | Agent |
 | 2026-12-29 | Hybrid engine strategy: BallisticaInterna's validated solver (V0 3.4 % rms, Pmax 13 % rms, 46 fitted powders, cross-validated) is ported into this monorepo as a second engine beside GRT Traditional and R1, behind the existing engine choice; this fork stays the product base. BI's Electron UI is not ported. The `Load` (GL) ↔ `LoadInput` (BI) adapter is the integration point; both are SI already. | Giovanni |
