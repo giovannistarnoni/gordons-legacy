@@ -20,6 +20,19 @@ Handoff record. Update after each meaningful step (see [AGENTS.md](../AGENTS.md)
 
 ## Next steps
 
+Pickup 2026-12-29 (Giovanni's workspace `~/OpenCloud/Personale/Progetti/balistica/`). Fork set up:
+clone at 612f527 (v2026.11.05), 1,044 tests green, production build verified. Strategy: hybrid —
+this repo stays the product base and the validated solver of BallisticaInterna (read-only clone at
+`upstream/ballistica-interna/`, outside the repo) is ported in as a second engine beside GRT
+Traditional and Research R1; the `Load` ↔ `LoadInput` adapter (both SI) is the integration work.
+Phases: engine graft → validation against `MODEL.md` and the 20 parity fixtures → powder fits beyond
+BI's 46 → UI. A personal corpus of 54 `.grtload` (28× .308 Win, 22× 6.5 Creedmoor, 6.5 Swede,
+.44 Rem Mag, 8×57 JS) simulated through the CLI lives outside the repo in the workspace
+(`grt-corpus/`, results per load plus a summary table). Deployment: LAN Proxmox CT 101 `balistica`
+(Debian 13, caddy :80 serving the dist at 192.168.0.101), driven by `deploy.sh` in the workspace.
+Next: vendor `packages/solver` + `packages/grtload` from BI, build the adapter, run both engines over
+the 54-load corpus and compare.
+
 Pickup 2026-11-04, #19 (GRT's database): the importer, the catalogue, the app's bundled copy and the
 data repository's files are done; see the Log. Deployed, and
 [gordons-legacy-data#5](https://github.com/AnnoyingTechnology/gordons-legacy-data/pull/5) merged (147 `grt/`
@@ -106,6 +119,8 @@ Reverse-engineering workspace (local, never committed; procedure in `docs/model/
 
 | Date | Decision | By |
 |---|---|---|
+| 2026-12-29 | Hybrid engine strategy: BallisticaInterna's validated solver (V0 3.4 % rms, Pmax 13 % rms, 46 fitted powders, cross-validated) is ported into this monorepo as a second engine beside GRT Traditional and R1, behind the existing engine choice; this fork stays the product base. BI's Electron UI is not ported. The `Load` (GL) ↔ `LoadInput` (BI) adapter is the integration point; both are SI already. | Giovanni |
+| 2026-12-29 | The platform is the existing static PWA (no Electron, no server); hosting for personal/community use is a Proxmox LXC on the LAN running caddy, fed by `deploy.sh` (build + rsync), with GitHub Pages as the installable-HTTPS mirror. GRT's own files and Giovanni's 54-load corpus stay out of the repo, in the workspace beside it. | Giovanni |
 | 2026-11-04 | #19 powder models GRT hid stay hidden: the catalogue never offers them. | Julien |
 | 2026-11-04 | #19 GRT's catalogue is published one file per maker (per standard for cartridges) under `grt/`, new kinds `grt-powders`, `grt-projectiles`, `grt-calibers` holding lists, as the gun files do: 6,450 single files would be 6,450 requests on a first visit. Apps older than this change reject the new index and keep their cache until reloaded. | Agent, for review |
 | 2026-11-04 | #19 the catalogue holds GRT's own rows only (`cby` = GRT), not deleted, and no powder model GRT hid (`mode` = hidden: 456 of 683, earlier fits, `DEV` iterations, 21 powders withdrawn whole); a record the importer warns about is left out. Every record left out is listed in `docs/data/grt-catalogue.md`. | Agent, for review |
