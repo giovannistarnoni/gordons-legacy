@@ -21,7 +21,7 @@ const CURVE_POINTS = 2000;
  */
 export const biVerified: Engine = {
   id: 'bi-verified',
-  name: 'BI Verified',
+  name: 'BI Verified (not validated)',
   simulate: (load: Load) => simulateBi(load),
 };
 

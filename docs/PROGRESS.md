@@ -39,10 +39,23 @@ any engine: `--engine grt-traditional|research-1|bi-verified`. BI's `grtload` pa
 GL imports `.grtload` itself. `tools/compare-corpus.ts` ran both engines over all 54 corpus loads
 (54/54 simulated by both): **ΔV0 bias −1,5 %, rms 3,0 %; ΔP bias +3,6 %, rms 10,7 %** (extremes
 `308-win206-n110` at 42,7 % fill: +52 % P, −13 % V0; `6,5Cree-rdf-n550` +27 % P at +0,2 % V0). Full
-table in the workspace's `grt-corpus/COMPARE.md`, BI results per load in `results-bi/`. Not yet in the
-application's engine choice — CLI and tests only. Next: the app's engine selector + UI label, then
-Phase 2 validation (GRT as capture oracle once the i686 stack runs, chrono data if Giovanni has any),
-then powder fits.
+table in the workspace's `grt-corpus/COMPARE.md`, BI results per load in `results-bi/`.
+
+**The engine selector takes BI (2026-12-30).** `state/engine-choice.ts` offers all three; the alternative
+engines carry "not validated" in their own name (R1's convention, BI now follows it) and one neutral
+warning banner covers whichever is selected. The pressure harness (`tools/validation/pressure.ts`) is
+hard-typed to exactly two engines with a pairwise L-factor comparison — scoring BI against the published
+piezo measurements (GRT +6,5 %, R1 −14,8 %) means generalising it to N engines.
+
+Issue triage on the upstream repo, 2026-12-30 (no `gh` here; API): **#22** open, 10 comments — the
+pressure study at 126 paired conditions, harness `tools/validation/pressure.ts rows.csv [--engine]`,
+powder models and bullet lengths the bottleneck; this is Phase 2's vehicle (add BI as a third engine).
+**#35** open — R2 from first principles, *on hold* per the maintainer's 2026-11-02 comment ("R2 stays
+excluded"); check regularly, act only on a go-ahead. **#21** open — QR bench↔phone sync, backlog.
+
+Next: Phase 2 validation — generalise the pressure harness to N engines and score BI against the 126
+published conditions (no extra data needed), GRT as capture oracle once the i686 stack runs, chrono data
+if Giovanni has any; then powder fits.
 
 Pickup 2026-11-04, #19 (GRT's database): the importer, the catalogue, the app's bundled copy and the
 data repository's files are done; see the Log. Deployed, and
@@ -130,6 +143,8 @@ Reverse-engineering workspace (local, never committed; procedure in `docs/model/
 
 | Date | Decision | By |
 |---|---|---|
+| 2026-12-30 | The app's engine choice offers all three engines. An alternative to GRT Traditional carries "(not validated)" in its own name (R1's convention, BI follows it) and one neutral warning banner covers whichever alternative is selected; the banner no longer quotes R1's measured-under-peak behaviour. | Agent (R1 precedent) |
+| 2026-12-30 | Upstream issues triaged for the fork: #22 is Phase 2's vehicle — generalise `tools/validation/pressure.ts` from its two-engine pair to N engines and score BI against the published piezo conditions; #35 (R2) stays on hold until the maintainer's go-ahead; #21 backlog. | Agent |
 | 2026-12-29 | Hybrid engine strategy: BallisticaInterna's validated solver (V0 3.4 % rms, Pmax 13 % rms, 46 fitted powders, cross-validated) is ported into this monorepo as a second engine beside GRT Traditional and R1, behind the existing engine choice; this fork stays the product base. BI's Electron UI is not ported. The `Load` (GL) ↔ `LoadInput` (BI) adapter is the integration point; both are SI already. | Giovanni |
 | 2026-12-29 | The BI solver is vendored verbatim as `packages/bi-solver` (its own package, GPL-3.0-or-later as upstream, kept diffable against `upstream/ballistica-interna`) and wrapped in `packages/engine/src/bi/` behind the `Engine` interface as `bi-verified`; BI's `grtload` package stays out because GL imports `.grtload` itself. The solver consumes the load's own GRT powder parameters as its inputs. | Giovanni (strategy), Agent (layout) |
 | 2026-12-29 | The platform is the existing static PWA (no Electron, no server); hosting for personal/community use is a Proxmox LXC on the LAN running caddy, fed by `deploy.sh` (build + rsync), with GitHub Pages as the installable-HTTPS mirror. GRT's own files and Giovanni's 54-load corpus stay out of the repo, in the workspace beside it. | Giovanni |

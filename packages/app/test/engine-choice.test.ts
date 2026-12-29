@@ -1,4 +1,4 @@
-import { grtTraditional, researchEngine } from '@gordons-legacy/engine';
+import { biVerified, grtTraditional, researchEngine } from '@gordons-legacy/engine';
 import { importGrtLoad, type Load } from '@gordons-legacy/formats';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -26,14 +26,16 @@ function storageWith(saved: Record<string, unknown>): Storage {
 
 describe('choosing the engine', () => {
   it('offers the engines by their own id and name', () => {
-    expect(ENGINES.map((engine) => engine.id)).toEqual(['grt-traditional', 'research-1']);
+    expect(ENGINES.map((engine) => engine.id)).toEqual(['grt-traditional', 'research-1', 'bi-verified']);
     // The name is shown as it is, so an engine says in the list itself that it is not validated.
     expect(researchEngine.name).toMatch(/not validated/i);
+    expect(biVerified.name).toMatch(/not validated/i);
   });
 
   it('falls back to GRT Traditional when the setting names an engine that no longer exists', () => {
     expect(engineById('grt-traditional')).toBe(grtTraditional);
     expect(engineById('research-1')).toBe(researchEngine);
+    expect(engineById('bi-verified')).toBe(biVerified);
     expect(engineById('research-7')).toBe(DEFAULT_ENGINE);
     expect(DEFAULT_ENGINE).toBe(grtTraditional);
   });
@@ -51,12 +53,16 @@ describe('choosing the engine', () => {
   it('warns about every engine but the one GRT\'s loads were made with', () => {
     expect(isResearchEngine(grtTraditional)).toBe(false);
     expect(isResearchEngine(researchEngine)).toBe(true);
+    expect(isResearchEngine(biVerified)).toBe(true);
   });
 
   it('changes the figures, which is the reason the switch exists', () => {
     const traditional = grtTraditional.simulate(load);
-    const research = researchEngine.simulate(load);
-    if (!traditional.ok || !research.ok) throw new Error('the fixture simulates in both engines');
-    expect(research.simulation.maxPressure).not.toBeCloseTo(traditional.simulation.maxPressure, -5);
+    if (!traditional.ok) throw new Error('the fixture simulates');
+    for (const engine of [researchEngine, biVerified]) {
+      const shot = engine.simulate(load);
+      if (!shot.ok) throw new Error(`${engine.id} simulates the fixture`);
+      expect(shot.simulation.maxPressure).not.toBeCloseTo(traditional.simulation.maxPressure, -5);
+    }
   });
 });

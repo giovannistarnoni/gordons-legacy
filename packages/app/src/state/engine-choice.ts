@@ -1,4 +1,4 @@
-import { grtTraditional, researchEngine, type Engine } from '@gordons-legacy/engine';
+import { biVerified, grtTraditional, researchEngine, type Engine } from '@gordons-legacy/engine';
 
 /**
  * Which interior-ballistics engine computes the numbers the user sees (docs/model/research-engine.md).
@@ -7,11 +7,12 @@ import { grtTraditional, researchEngine, type Engine } from '@gordons-legacy/eng
  * with the other settings and applied to every view at once: a figure in the editor, the review, the
  * comparison and the printed report all come from the same engine, never a mixture.
  *
- * None of the engines' pressures has been validated against measured firings beyond the four rounds of
- * docs/model/validation.md, where both read under the measured peak. Changing the engine changes the
+ * GRT Traditional reproduces the tool the imported loads were made with; the others (R1, BI Verified)
+ * model the same physics differently and are labelled "not validated" in their own name, with a warning
+ * in the interface. None has been established against measured firings. Changing the engine changes the
  * numbers; it does not make any of them a safe charge.
  */
-export const ENGINES: readonly Engine[] = [grtTraditional, researchEngine];
+export const ENGINES: readonly Engine[] = [grtTraditional, researchEngine, biVerified];
 
 /** The engine a new installation uses: GRT Traditional, the one the imported loads were made with. */
 export const DEFAULT_ENGINE = grtTraditional;
@@ -22,9 +23,9 @@ export function engineById(id: string): Engine {
 }
 
 /**
- * Whether the engine is a research one, whose results carry a warning in the interface. R1 exists to try
- * ideas GRT's model doesn't have; it is not a better engine, and against the measured rounds we have it
- * reads further under the peak than GRT Traditional does.
+ * Whether the engine is one of the alternatives to GRT Traditional, whose results carry a warning in the
+ * interface. The alternatives exist to model the load differently and to offer a second opinion; none is
+ * the better-validated engine.
  */
 export function isResearchEngine(engine: Engine): boolean {
   return engine.id !== grtTraditional.id;
