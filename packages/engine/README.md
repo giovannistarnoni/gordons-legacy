@@ -16,6 +16,7 @@ the powder or bullet maker.
 | `SimulationProblem`, `SimulationProblemCode` | Why a load can't be simulated, with the input's path in the load. |
 | `calibrateToVelocity`, `chargeForLeadTime`, `obtNodeTimes` | GRT's OBT tool: fitting the powder to a measured velocity, the charge for a node, node times. |
 | `grtTraditional` | The engine that reproduces Gordon's Reloading Tool 2021.2030. |
+| `biVerified`, `simulateBi`, `toBiInput` | The BallisticaInterna solver (vendored in `@gordons-legacy/bi-solver`) behind the `Engine` interface. |
 
 ```ts
 import { grtTraditional } from '@gordons-legacy/engine';
@@ -58,6 +59,21 @@ instead of being returned as a simulation.
 `src/research/` is the research engine R1 (docs/model/research-engine.md): not validated, offered in
 the application as a labelled research engine, never the default. `src/numerics/ode.ts` is an adaptive Dormand-Prince 5(4) integrator with events, for the research
 engine (docs/model/research-engine.md).
+
+## BI Verified
+
+```
+src/bi/
+  adapter.ts          Load → the solver's LoadInput: names mapped, kelvin to Celsius
+  bi-engine.ts        the Engine: validation, the solver's statuses as problems, results and resampled curve
+```
+
+The solver itself is vendored verbatim in [@gordons-legacy/bi-solver](../bi-solver) (BallisticaInterna,
+GPL-3.0-or-later): Résal energy equation, Noble–Abel covolume, Vieille burn rate, calibrated constants
+in its `params.ts`. It reads the load's own GRT powder parameters as its inputs, so any load simulates;
+its accuracy figures (V0 3.4 % rms) were measured upstream against fitted powders. The engine adds what
+the other engines have — GRT's recoil and OBT, the curve on the shared grid, gas leaks and the jump to
+the lands refused as `not-modelled` — and the CLI reaches it with `--engine bi-verified`.
 
 `test/grt-parity.test.ts` compares the engine with results captured from GRT itself
 (`test/reference/grt`): peak pressure, muzzle velocity and barrel time agree to within 10⁻¹⁴, and the

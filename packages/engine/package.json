@@ -9,6 +9,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@gordons-legacy/bi-solver": "0.0.0",
     "@gordons-legacy/formats": "0.0.0"
   }
 }

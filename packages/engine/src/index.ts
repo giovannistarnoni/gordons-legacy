@@ -24,3 +24,5 @@ export { obtNodeTimes } from './grt-traditional/obt.ts';
 export { DEFAULT_COLD_COEFFICIENT, DEFAULT_HOT_COEFFICIENT } from './grt-traditional/burn.ts';
 export { researchEngine, simulateResearch } from './research/research-engine.ts';
 export type { ResearchOptions } from './research/model.ts';
+export { biVerified, simulateBi } from './bi/bi-engine.ts';
+export { toBiInput } from './bi/adapter.ts';

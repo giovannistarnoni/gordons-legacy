@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
-import { grtTraditional, type Simulation } from '@gordons-legacy/engine';
+import { biVerified, grtTraditional, researchEngine, type Engine, type Simulation } from '@gordons-legacy/engine';
 import { importGrtLoad, parseLoad, type ImportResult, type Load } from '@gordons-legacy/formats';
 
 export const SAFETY_NOTICE =
@@ -43,11 +43,35 @@ export function formatSummary(load: Load, shot: Simulation): string {
   return lines.join('\n');
 }
 
-/** `simulate [--json] <file>`: returns the text to print and the exit code. */
+/** The engines the CLI can simulate with, by id. */
+const ENGINES: Record<string, Engine> = {
+  'grt-traditional': grtTraditional,
+  'research-1': researchEngine,
+  'bi-verified': biVerified,
+};
+
+/** `simulate [--json] [--engine <id>] <file>`: returns the text to print and the exit code. */
 export function simulateCommand(args: string[]): { output: string; exitCode: number } {
   const json = args.includes('--json');
-  const files = args.filter((arg) => !arg.startsWith('--'));
-  if (files.length !== 1) return { output: 'Usage: simulate [--json] <file.grtload | file.json>', exitCode: 2 };
+  const files: string[] = [];
+  let engineId = 'grt-traditional';
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === '--engine') {
+      engineId = args[++i] ?? '';
+    } else if (arg.startsWith('--')) {
+      // Nothing else is known yet; leave it to the file check.
+    } else {
+      files.push(arg);
+    }
+  }
+  if (files.length !== 1 || !Object.hasOwn(ENGINES, engineId)) {
+    return {
+      output: `Usage: simulate [--json] [--engine ${Object.keys(ENGINES).join('|')}] <file.grtload | file.json>`,
+      exitCode: 2,
+    };
+  }
+  const engine = ENGINES[engineId]!;
   let result: ImportResult<Load>;
   try {
     result = readLoad(files[0]!);
@@ -58,7 +82,7 @@ export function simulateCommand(args: string[]): { output: string; exitCode: num
   if (!result.ok) {
     return { output: result.issues.map((issue) => `${issue.severity}: ${issue.message}`).join('\n'), exitCode: 1 };
   }
-  const simulated = grtTraditional.simulate(result.value);
+  const simulated = engine.simulate(result.value);
   if (!simulated.ok) {
     const problems = simulated.problems.map((problem) => `error: ${problem.code}${problem.path ? ` (${problem.path})` : ''}`);
     return { output: ['This load cannot be simulated:', ...problems].join('\n'), exitCode: 1 };

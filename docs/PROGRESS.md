@@ -30,8 +30,19 @@ BI's 46 → UI. A personal corpus of 54 `.grtload` (28× .308 Win, 22× 6.5 Cree
 .44 Rem Mag, 8×57 JS) simulated through the CLI lives outside the repo in the workspace
 (`grt-corpus/`, results per load plus a summary table). Deployment: LAN Proxmox CT 101 `balistica`
 (Debian 13, caddy :80 serving the dist at 192.168.0.101), driven by `deploy.sh` in the workspace.
-Next: vendor `packages/solver` + `packages/grtload` from BI, build the adapter, run both engines over
-the 54-load corpus and compare.
+
+**Phase 1 done (engine graft).** The solver is vendored verbatim as `packages/bi-solver` (upstream
+`packages/solver`, GPL-3.0-or-later, zero dependencies, its 20 tests run here); `packages/engine/src/bi/`
+adapts a `Load` to `LoadInput` (kelvin→Celsius, base shapes) and maps `SimResult` back with GRT's recoil
+and OBT, the shared curve grid and the same refusals (leaks, jump to the lands). The CLI simulates with
+any engine: `--engine grt-traditional|research-1|bi-verified`. BI's `grtload` package is not vendored:
+GL imports `.grtload` itself. `tools/compare-corpus.ts` ran both engines over all 54 corpus loads
+(54/54 simulated by both): **ΔV0 bias −1,5 %, rms 3,0 %; ΔP bias +3,6 %, rms 10,7 %** (extremes
+`308-win206-n110` at 42,7 % fill: +52 % P, −13 % V0; `6,5Cree-rdf-n550` +27 % P at +0,2 % V0). Full
+table in the workspace's `grt-corpus/COMPARE.md`, BI results per load in `results-bi/`. Not yet in the
+application's engine choice — CLI and tests only. Next: the app's engine selector + UI label, then
+Phase 2 validation (GRT as capture oracle once the i686 stack runs, chrono data if Giovanni has any),
+then powder fits.
 
 Pickup 2026-11-04, #19 (GRT's database): the importer, the catalogue, the app's bundled copy and the
 data repository's files are done; see the Log. Deployed, and
@@ -120,6 +131,7 @@ Reverse-engineering workspace (local, never committed; procedure in `docs/model/
 | Date | Decision | By |
 |---|---|---|
 | 2026-12-29 | Hybrid engine strategy: BallisticaInterna's validated solver (V0 3.4 % rms, Pmax 13 % rms, 46 fitted powders, cross-validated) is ported into this monorepo as a second engine beside GRT Traditional and R1, behind the existing engine choice; this fork stays the product base. BI's Electron UI is not ported. The `Load` (GL) ↔ `LoadInput` (BI) adapter is the integration point; both are SI already. | Giovanni |
+| 2026-12-29 | The BI solver is vendored verbatim as `packages/bi-solver` (its own package, GPL-3.0-or-later as upstream, kept diffable against `upstream/ballistica-interna`) and wrapped in `packages/engine/src/bi/` behind the `Engine` interface as `bi-verified`; BI's `grtload` package stays out because GL imports `.grtload` itself. The solver consumes the load's own GRT powder parameters as its inputs. | Giovanni (strategy), Agent (layout) |
 | 2026-12-29 | The platform is the existing static PWA (no Electron, no server); hosting for personal/community use is a Proxmox LXC on the LAN running caddy, fed by `deploy.sh` (build + rsync), with GitHub Pages as the installable-HTTPS mirror. GRT's own files and Giovanni's 54-load corpus stay out of the repo, in the workspace beside it. | Giovanni |
 | 2026-11-04 | #19 powder models GRT hid stay hidden: the catalogue never offers them. | Julien |
 | 2026-11-04 | #19 GRT's catalogue is published one file per maker (per standard for cartridges) under `grt/`, new kinds `grt-powders`, `grt-projectiles`, `grt-calibers` holding lists, as the gun files do: 6,450 single files would be 6,450 requests on a first visit. Apps older than this change reject the new index and keep their cache until reloaded. | Agent, for review |
