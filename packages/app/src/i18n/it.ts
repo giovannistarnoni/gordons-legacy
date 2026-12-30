@@ -70,6 +70,7 @@ export const it: Messages = {
   'toolbar.engine': 'Motore',
   'toolbar.engineHelp': "Sceglie il modello di calcolo. I pochi confronti con pressioni misurate mostrano scarti notevoli; nessuno dei motori ha dimostrato una precisione sufficiente per lo sviluppo delle cariche.",
   'engine.researchWarning': "{name} è un motore alternativo: valori sperimentali, non dati di ricarica, e nessun confronto con salite misurate lo ha confermato. Nessuno dei motori stabilisce che una carica sia sicura: usate i dati pubblicati dal produttore dei componenti.",
+  'engine.powderFit': "{name} simula questa carica con il modello di polvere adattato per {powder} ({status}), non con i valori di polvere della carica stessa. GRT Traditional conserva quelli della carica.",
   'components.noLoad': 'Aprite prima una ricarica: i file di polvere e di proiettile sostituiscono un componente della ricarica aperta.',
   'components.chooseProjectile': 'Scegliere un proiettile',
   'choice.cancel': 'Annulla',

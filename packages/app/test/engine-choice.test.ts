@@ -3,11 +3,13 @@ import { importGrtLoad, type Load } from '@gordons-legacy/formats';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ENGINE, ENGINES, engineById, isResearchEngine } from '../src/state/engine-choice.ts';
+import { biVerifiedFitted } from '../src/state/powder-fits.ts';
 import { loadSettings } from '../src/state/settings.ts';
 
 /**
  * Choosing the engine that computes every figure (state/engine-choice.ts). The choice is a setting, so
- * what matters here is that an unknown or missing one always lands on GRT Traditional.
+ * what matters here is that an unknown or missing one always lands on GRT Traditional. BI Verified
+ * resolves to the fitted variant (state/powder-fits.ts), which applies the bundled powder fits per load.
  */
 
 const load: Load = (() => {
@@ -35,7 +37,8 @@ describe('choosing the engine', () => {
   it('falls back to GRT Traditional when the setting names an engine that no longer exists', () => {
     expect(engineById('grt-traditional')).toBe(grtTraditional);
     expect(engineById('research-1')).toBe(researchEngine);
-    expect(engineById('bi-verified')).toBe(biVerified);
+    // BI Verified applies the bundled powder fits: the resolved engine is the fitted variant.
+    expect(engineById('bi-verified')).toBe(biVerifiedFitted);
     expect(engineById('research-7')).toBe(DEFAULT_ENGINE);
     expect(DEFAULT_ENGINE).toBe(grtTraditional);
   });

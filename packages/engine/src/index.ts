@@ -26,3 +26,4 @@ export { researchEngine, simulateResearch } from './research/research-engine.ts'
 export type { ResearchOptions } from './research/model.ts';
 export { biVerified, simulateBi } from './bi/bi-engine.ts';
 export { toBiInput } from './bi/adapter.ts';
+export type { PowderModelFit } from './bi/powder-fit.ts';

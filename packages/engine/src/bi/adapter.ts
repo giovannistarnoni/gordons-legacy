@@ -1,13 +1,19 @@
 import type { Load } from '@gordons-legacy/formats';
 import { seatingDepth } from '@gordons-legacy/formats';
 import type { LoadInput, TailType } from '@gordons-legacy/bi-solver';
+import type { PowderModelFit } from './powder-fit.ts';
 
 /**
  * A load's document fields as the BI solver reads them. The two formats describe the same quantities in
  * SI already; the adapter maps names and converts the few that differ (the powder temperature, kelvin to
  * Celsius, and the base shape). It is the only place the two vocabularies meet.
+ *
+ * With a `fit`, the powder's burn values come from the fit instead of the load (powder-fit.ts): the
+ * app applies the BallisticaInterna fits through BI Verified, and a load simulated with the fit keeps
+ * its own document untouched. The fit carries no temperature coefficients, no covolume and no a₁;
+ * those stay the load's.
  */
-export function toBiInput(load: Load): LoadInput {
+export function toBiInput(load: Load, fit?: PowderModelFit): LoadInput {
   const { cartridge: c, barrel: b, projectile: p, propellant: w, charge } = load;
   return {
     cartridge: {
@@ -36,17 +42,17 @@ export function toBiInput(load: Load): LoadInput {
       tailDiameterB: p.base.shape === 'flat' ? 0 : p.base.diameterB,
     },
     propellant: {
-      Ba: w.burnModel.vivacity,
-      Qex: w.heatOfExplosion,
-      kappa: w.heatCapacityRatio,
-      a0: w.burnModel.a0,
+      Ba: fit?.Ba ?? w.burnModel.vivacity,
+      Qex: fit?.Qex ?? w.heatOfExplosion,
+      kappa: fit?.kappa ?? w.heatCapacityRatio,
+      a0: fit?.a0 ?? w.burnModel.a0,
       a1: w.burnModel.a1,
-      z1: w.burnModel.z1,
-      z2: w.burnModel.z2,
+      z1: fit?.z1 ?? w.burnModel.z1,
+      z2: fit?.z2 ?? w.burnModel.z2,
       // Kept for the record: the solver derives the covolume from the material density instead.
       covolume: w.covolume,
-      materialDensity: w.grainDensity,
-      bulkDensity: w.bulkDensity,
+      materialDensity: fit?.materialDensity ?? w.grainDensity,
+      bulkDensity: fit?.bulkDensity ?? w.bulkDensity,
       // GRT's reference temperature is 21 °C in every file seen; the solver hardcodes it too.
       referenceTemperature: 21,
       // The load stores kelvin, the solver works in Celsius.

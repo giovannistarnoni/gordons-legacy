@@ -6,6 +6,7 @@ import { browserStorage, remember, remembered } from '../state/browser-storage.t
 import { DocumentStore, type OpenDocument } from '../state/documents.ts';
 import { claimRecovery } from '../state/recovery-lock.ts';
 import { engineById, isResearchEngine } from '../state/engine-choice.ts';
+import { powderFitFor } from '../state/powder-fits.ts';
 import { loadSettings, saveSettings, type Settings } from '../state/settings.ts';
 import { presetPreferences, type UnitPreferences, type UnitSystem } from '../units/units.ts';
 import { indexedDbDataCache } from '../state/data-cache.ts';
@@ -178,6 +179,12 @@ export class AppShell extends LitElement {
   protected override render() {
     const { t } = this.context;
     const active = this.store.active;
+    // BI Verified applies a BallisticaInterna powder fit when the load's powder has one; the note names
+    // the model the engine simulates with (powder-fits.ts).
+    const powderFit =
+      this.context.engine.id === 'bi-verified' && active !== undefined
+        ? powderFitFor(active.load.propellant.maker, active.load.propellant.product)
+        : undefined;
     return html`
       ${toolbar(
         {
@@ -220,6 +227,9 @@ export class AppShell extends LitElement {
         ${isResearchEngine(this.context.engine)
           ? html`<p class="warning">${t('engine.researchWarning', { name: this.context.engine.name })}</p>`
           : nothing}
+        ${powderFit === undefined
+          ? nothing
+          : html`<p class="warning">${t('engine.powderFit', { name: this.context.engine.name, powder: `${powderFit.maker} ${powderFit.product}`, status: powderFit.fitStatus })}</p>`}
         ${this.storage === undefined ? html`<p class="warning" role="alert">${t('documents.storageDenied')}</p>` : nothing}
         ${this.store.storageFull ? html`<p class="warning">${t('documents.storageFull')}</p>` : nothing}
         ${this.store.recoveryFailed ? html`<p class="warning" role="alert">${t('documents.recoveryFailed')}</p>` : nothing}

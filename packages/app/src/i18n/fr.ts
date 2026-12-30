@@ -70,6 +70,7 @@ export const fr: Messages = {
   'toolbar.engine': 'Moteur',
   'toolbar.engineHelp': "Choisit le modèle de calcul. Les rares comparaisons avec des pressions mesurées montrent des écarts importants ; aucun des deux moteurs n’a démontré une précision suffisante pour le développement de charges.",
   'engine.researchWarning': "Moteur de recherche {name} : valeurs expérimentales, pas des données de rechargement. Dans les rares comparaisons avec des pressions mesurées près du maximum, il est resté nettement sous le pic mesuré. Aucun des deux moteurs n’établit qu’une charge est sûre : suivez les données publiées par le fabricant des composants.",
+  'engine.powderFit': "{name} simule cette charge avec le modèle de poudre ajusté pour {powder} ({status}), et non avec les valeurs de poudre propres à la charge. GRT Traditional conserve celles de la charge.",
   'components.noLoad': "Ouvrez d'abord un chargement : les fichiers de poudre et de projectile remplacent un composant du chargement ouvert.",
   'components.chooseProjectile': 'Choisir un projectile',
   'choice.cancel': 'Annuler',

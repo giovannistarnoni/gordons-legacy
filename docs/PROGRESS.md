@@ -96,9 +96,47 @@ a tie at every factor and every sensitivity variant; on Hodgdon's manual alone B
 engine. 1.071/1.071 tests. Next: GRT as capture oracle (i686 stack), chrono data if Giovanni has any,
 then powder fits (BI's 46 vs GRT's 227 — the corpus loads' powders are GRT's).
 
-Next: powder fits — BI's 46 fitted powders against GRT's 227 models (the corpus loads' powders are
-GRT's, the same models #22's pressure study scores); chrono data for the 54 loads if Giovanni has
-any (open question of 2026-12-30: MagnetoSpeed/Labradar records).
+**Powder fits: the plan (2026-12-30).** BI's 46 fitted powders against GRT's 227 models; the corpus's
+14 powder models, 11 of them already fitted upstream. BI's method (`scripts/fit-powders.ts`,
+`docs/MODEL.md`): Nelder–Mead on Ba/a₀/z₁/z₂/Q_ex per powder against the maker's measured loads
+(`fixtures/runs/<set>/`: `measured.json`, job → measured P/V, plus the job's `.grtload`; gitignored
+upstream), κ = 1.23 and ρ_c = 1600 kg/m³ fixed, p_cd from the fill-ratio median or the datasheet,
+score per load (ΔP_max/5 %)² + (ΔV₀/2 %)², calibers dealt into thirds (two fit, one checks),
+velocity-only sets anchoring the maximum loads at 80–105 % of C.I.P. The fits ship as
+`data/fits-shipped.json` (set → powder → values + provenance), written into `powders.csv` by the
+build; the app reads the CSV and `fit_status` drives its notes.
+
+Coverage of the corpus's 14 powders: **11 fitted upstream** — Norma 200/201/202/203B/URP (sax set),
+Lovex S060/S070 (lovex set; the loads carry GRT's `-02` suffixes), VV N110/N150/N540/N550
+(v-vihtavuori+sax set); **3 uncovered**: Fiocchi F-REX Purple (×9 loads, the most used), B&P BP 106
+Light Rifle (×3), Winchester 748 (×1). W748 has 89 published rows with velocity in
+`published-conditions.json.gz` (87 Hodgdon Annual Manual 2025, 2 M1 Garand; 80 with pressure, 12
+calibers) — fittable now. F-REX Purple and BP 106 are not in the study's corpus: they need published
+load data (Fiocchi/B&P/Italian sources).
+
+Consumption: **bi-verified only.** GRT Traditional must keep reproducing GRT (parity 54/54) on the
+load's own parameters; the fits were validated on BI's solver, so lending them to GRT Traditional
+would be an unvalidated cross-application. The load document stays untouched — no import-time
+rewrite (destructive), and `Propellant.calibration` is the per-load OBT velocity fit, another
+concept. The 11 fits port to `packages/app/src/data/powder-fits.json` (corpus product names, BI
+provenance: set, source, score, load counts, the `-02` mapping); `toBiInput`/`simulateBi` take an
+optional fit; the app resolves a fitted BI Verified variant in `engine-choice.ts`, so every simulate
+call site (editor, review, comparison, assistants, OBT tools) gets it at once; the interface says
+which powder model the engine used.
+
+Steps: (1) **done 2026-12-30** — the 11 fits ported
+(`tools/data/build-powder-fits.ts` reads the upstream reference's `fits-shipped.json` + `powders.csv`,
+writes `packages/app/src/data/powder-fits.json`, values verbatim); the lookup and the fitted engine
+(`state/powder-fits.ts`: `powderFitFor` by maker + product/alias, `biVerifiedFitted`); `toBiInput` /
+`simulateBi` take an optional fit (`bi/powder-fit.ts`); `engineById('bi-verified')` resolves to the
+fitted variant, so every view and assistant applies the fits; a note under the warning banner names
+the model the engine used (five languages); the bare engine and the CLI keep the load's parameters.
+1.081/1.081 tests, `tsc`, build. (2) Port `fit-powders.ts` to `tools/` (bi-solver; the measured sets
+build from `conditionLoad` + the ComponentPool — the community pool holds none of the corpus's powders,
+so the sets take their components from the GRT catalogue and the corpus loads; the datasheet DB
+`fixtures/open-db/components.db` exists in the upstream reference but is gitignored upstream — copied
+to the workspace, never committed). (3) Fit W748 from its 89 rows. (4) Source and fit F-REX Purple and
+BP 106. (5) Chrono records integrate later if Giovanni finds any.
 
 Pickup 2026-11-04, #19 (GRT's database): the importer, the catalogue, the app's bundled copy and the
 data repository's files are done; see the Log. Deployed, and
@@ -186,6 +224,8 @@ Reverse-engineering workspace (local, never committed; procedure in `docs/model/
 
 | Date | Decision | By |
 |---|---|---|
+| 2026-12-30 | Powder fits are consumed by bi-verified only: a load keeps its own GRT powder parameters (GRT Traditional reproduces GRT, 54/54), and when BI Verified is selected and the load's powder has a fit, the engine simulates with the fit's burn values (Ba/a₀/z₁/z₂/Q_ex, κ, densities). The fits live in `packages/app/src/data/powder-fits.json` and are applied by the engine variant resolved in `engine-choice.ts` — not written into loads at import (destructive), not `Propellant.calibration` (the per-load OBT velocity fit, another concept). | Agent (design) |
+| 2026-12-30 | The powder-fit phase starts from published data: W748 from the 89 rows already in `published-conditions.json.gz`; F-REX Purple and BP 106 Light Rifle from published load data to source (neither is in the study's corpus); chrono records of the corpus loads integrate later if found. | Giovanni (answer to the open question: *"Misto / non so ancora"*) |
 | 2026-12-30 | GRT's stored `gdepth` wins over the derived seating depth: the format keeps it as `projectile.seatingDepth` (optional), `seatingDepth()` prefers it, and the app's field setter and the sensitivity analysis write it beside the overall length. GRT's simulation reads the stored value; the derived one differs in a few loads (a stored `glen` carrying floating-point junk), which was win184's 8th-digit divergence. Precedent: `applyShotStartPressure` (the caliber's `ps` wins over `gpressure`). The json-v1 "no redundant values" rule carries the exception. | Agent (root cause, 54-load parity) |
 | 2026-12-30 | The integration grid's endpoint is strict: a point is recorded while the accumulated expansion stays strictly below ξ_E (both phase loops). GRT drops the point where the accumulation lands exactly on ξ_E, so a curve can end one step short of the muzzle — fox100's 0.11 m/s v0 offset. | Agent (root cause, 54-load parity) |
 | 2026-12-30 | The capture oracle is the 32-bit Linux build of GRT 2040 run natively on the LAN CT 101 (Debian i386 stack, Xvfb + openbox), not Wine: Debian is the distro GRT's Linux build was built for, and the CT hosts the app anyway. `tools/grt-capture` supports both builds. | Giovanni |
@@ -317,12 +357,19 @@ Reverse-engineering workspace (local, never committed; procedure in `docs/model/
   pressure-trace recordings)? See `docs/model/validation.md`.
 - Chronograph data for the 54 corpus loads (fork): powder fitting needs measured velocities as targets,
   the way BI fitted its 46 powders. Do the loads have MagnetoSpeed/Labradar records? Asked Giovanni
-  2026-12-30, awaiting an answer.
+  2026-12-30, answered the same day: *"Misto / non so ancora"* — the phase starts from published data
+  (W748's 89 rows; F-REX Purple and BP 106 to source); chrono records integrate later if found.
+- Published load data for Fiocchi F-REX Purple and B&P BP 106 Light Rifle (fork): neither powder is in
+  `published-conditions.json.gz`, so fitting them needs load tables with velocity (and ideally pressure)
+  from Fiocchi/B&P or Italian reloading sources. Where does Giovanni keep his F-REX Purple and BP 106
+  load data?
 
 ## Log
 
 | Date | Entry |
 |---|---|
+| 2026-12-30 | **The 11 BI powder fits ported and applied by BI Verified.** `tools/data/build-powder-fits.ts` (new) reads the upstream reference's `fits-shipped.json` + `powders.csv` and writes `packages/app/src/data/powder-fits.json` — the 11 covered corpus powders (Norma 200/201/202/203B/URP, Lovex S060-02/S070-02 with BI's S060/S070 as aliases, VV N110/N150/N540/N550), values verbatim, provenance kept (set, fit file, `fit_status`, sources, score, load counts). Engine: `bi/powder-fit.ts` (`PowderModelFit`), `toBiInput`/`simulateBi` take an optional fit — the eight values it carries (Ba/a₀/z₁/z₂/Q_ex/κ/ρ_c/ρ_cd) replace the load's, for that simulation only; a₁, tcc, tch, covolume and charge stay the load's. App: `state/powder-fits.ts` (`powderFitFor` by maker + product or alias, exact; `biVerifiedFitted`), `engineById('bi-verified')` resolves to it, so every view and assistant applies the fits at once; the bare engine and the CLI (`--engine bi-verified`) keep the load's parameters (GRT Traditional reproduces GRT; the fits were validated on BI's solver). A note under the warning banner names the model the engine simulated with (`engine.powderFit`, five languages). The load documents are untouched — no import-time rewrite, and `Propellant.calibration` stays the per-load OBT velocity fit. Tests: `bi/powder-fit.test.ts` (the eight values replaced, the rest kept; the simulation changes; the bare engine unchanged), `powder-fits.test.ts` (lookup, aliases, the uncovered powders refused, 11 records, constants, the fitted engine differs on a renamed fixture and matches the bare one without a fit), engine-choice updated. 1.081/1.081, `tsc`, build. Next: port `fit-powders.ts` and fit W748 from its 89 published rows. |
+| 2026-12-30 | **Powder-fit research (the phase plan above).** BI's method read (`scripts/fit-powders.ts`, `docs/MODEL.md`): Nelder–Mead per powder on Ba/a₀/z₁/z₂/Q_ex against the maker's measured loads (κ = 1.23, ρ_c = 1600 fixed; p_cd from the fill-ratio median or datasheet, else 950; score (ΔP_max/5 %)² + (ΔV₀/2 %)²; calibers in thirds, two fit one checks; velocity-only sets anchor maximum loads at 80–105 % of C.I.P.), measured sets `fixtures/runs/<set>/` (measured.json + `.grtload` jobs, gitignored upstream), shipped fits `data/fits-shipped.json` → `powders.csv` via `build_csv.py`, `fit_status` notes in the app. All 46 fit keys join `powders.csv` exactly (maker match, no duplicate pnames). Corpus inventory (14 powders, via the GL importer): **11 covered** — Norma 200/201/202/203B/URP (sax), Lovex S060-02/S070-02 (BI keys S060/S070: GRT's suffix), VV N110/N150/N540/N550 (v-vihtavuori+sax); **3 uncovered** — F-REX Purple ×9, BP 106 Light Rifle ×3, W748 ×1. W748: 89 published rows (89 velocity, 80 pressure, 12 calibers; Hodgdon Annual Manual 2025 + M1 Garand) — the only uncovered powder in `published-conditions.json.gz`; F-REX Purple and BP 106 are not in it. The community pool's 12 powders (MAGPRO, RL 25/33, Red Dot, 50BMG ×2, H380 #3, Lil'Gun ×2, Lil'Gun QL, RS 14, StaBALL Match) hold none of the corpus's, so the ported fits build their measured sets from the GRT catalogue and the corpus components. BI's datasheet DB (`fixtures/open-db/components.db`, `powder_datasheet`) is gitignored upstream but present in the reference copy — the port's `--datasheet` reads it from there. |
 | 2026-12-30 | **Parity with GRT: 52/54, root-caused, fixed — 54/54.** `compare.ts` against the 54 native references: 52 at machine precision, 2 outliers. Version check first: the 2030 Windows build under Wine on the same CT (`/opt/grt2030/` + `/opt/grt2030-prefix/`, Wine 10.0, `GRT_UNDER_WINE=1`), 6 loads captured to `/opt/grt2030-ref/` — win184 bit-exact 2030 vs 2040, fox100/gmx168 differ only at the 15th decimal (Wine vs native FP noise) → same engine, so the outliers are GL porting discrepancies. **win184**: GL derived the seating depth from `glen`'s FP junk (39.999919999999996), getting 20.05992 mm, while GRT's simulation reads the stored `gdepth` 20.06 → V₀ off 3.4e-6 rel → ξ_E → θ → 8th-digit physics divergence (z ratio 1.0000035509 at step 1, decaying; the x-grid is identical because x[i] = travel·i·0.0005 is ξ_E-independent; GRT's curve origin x[0] = caselen − gdepth confirms it). **fox100**: purely the grid endpoint — with the gdepth-corrected ξ_E the accumulated 2000th step lands exactly on ξ_E; GRT drops that point (2000 points, the muzzle velocity read one step short of the muzzle), GL kept it (2001, clamped) → v0 off 0.11 m/s. Fixes: `Projectile.seatingDepth` carries `gdepth` and `seatingDepth()` prefers it (precedent `applyShotStartPressure`; the `checkSeatingDepth` warning reworded — GRT's was used, as its simulation does); strict `<` in both phase loops; the app's field setter and the sensitivity analysis write the stored depth beside the overall length; json-v1 documents the exception to "no redundant values". Result: 54/54 within 1e-12 (win184 Pmax 1.2e-16, v0 exact; fox100 Pmax 5.8e-16, v0 9.9e-16); gmx150 stays exact (its ξ_E shifts 1 ulp). 1.071/1.071 tests, `tsc` clean. `curve-diff.ts` stays as `compare.ts`'s companion for future outliers; the one-off probes were removed. |
 | 2026-12-30 | **Capture oracle running natively on CT 101 (no Wine).** GRT 2040 (32-bit Linux build) installed under `/opt/grt`, run under Xvfb `:91` + openbox: i386 stack from apt, Node 24 at `/opt/node24`, execstack flag cleared on three `.so` files (`tools/grt-capture/clear-execstack.py`; glibc 2.41 refuses GRT's, execstack/prelink gone from Debian 13). First run needs two dialogs dismissed by mouse (absolute coords, xwininfo frame): the EULA — Return is Cancel and closing it exits GRT with 0 — and the arrangement dialog. The plugin manifest's `launch-linux` runs `capture.sh`; GRT passes `--ipcfile "/tmp/….ipc"` (quoted, fused) and the bridge connects through the Unix socket. GRT reports version 2021.2030-NIGHTLY like the Wine build. `tools/grt-capture` supports both builds (setup.sh, run.sh, bridge.ts, simulate.ts, README). Proven: .327 Federal fixture captured natively, `compare.ts` Pmax 4.6e-16, v0 exact — the same Pmax to all digits as the 2026-10-13 Wine capture (1961.524121728012688 bar). Corpus capture: 54/54 loads captured on the CT, references in `grt-corpus/grt-ref/`; parity in the entry above. |
 | 2026-11-05 | **Release v2026.11.05 prepared.** The only release was still v2026.10.15, 160 commits behind `main`, while the site was current. README links v2026.11.05; pushing the tag `v2026.11.05` makes the Release workflow publish the single-file copy and the site zip. Check after each deploy that the latest release matches `main`. |

@@ -1,4 +1,5 @@
 import { biVerified, grtTraditional, researchEngine, type Engine } from '@gordons-legacy/engine';
+import { biVerifiedFitted } from './powder-fits.ts';
 
 /**
  * Which interior-ballistics engine computes the numbers the user sees (docs/model/research-engine.md).
@@ -11,6 +12,9 @@ import { biVerified, grtTraditional, researchEngine, type Engine } from '@gordon
  * model the same physics differently and are labelled "not validated" in their own name, with a warning
  * in the interface. None has been established against measured firings. Changing the engine changes the
  * numbers; it does not make any of them a safe charge.
+ *
+ * BI Verified resolves to the fitted variant (powder-fits.ts): it applies the BallisticaInterna powder
+ * fits a load's powder has, the load's own parameters staying with GRT Traditional.
  */
 export const ENGINES: readonly Engine[] = [grtTraditional, researchEngine, biVerified];
 
@@ -19,7 +23,8 @@ export const DEFAULT_ENGINE = grtTraditional;
 
 /** The engine with this id, or the default one when the id is unknown — a setting can outlive an engine. */
 export function engineById(id: string): Engine {
-  return ENGINES.find((engine) => engine.id === id) ?? DEFAULT_ENGINE;
+  const engine = ENGINES.find((engine) => engine.id === id) ?? DEFAULT_ENGINE;
+  return engine.id === biVerified.id ? biVerifiedFitted : engine;
 }
 
 /**

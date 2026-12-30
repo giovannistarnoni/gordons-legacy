@@ -66,14 +66,19 @@ engine (docs/model/research-engine.md).
 src/bi/
   adapter.ts          Load → the solver's LoadInput: names mapped, kelvin to Celsius
   bi-engine.ts        the Engine: validation, the solver's statuses as problems, results and resampled curve
+  powder-fit.ts       the shape of a BallisticaInterna powder fit, which the app can apply
 ```
 
 The solver itself is vendored verbatim in [@gordons-legacy/bi-solver](../bi-solver) (BallisticaInterna,
 GPL-3.0-or-later): Résal energy equation, Noble–Abel covolume, Vieille burn rate, calibrated constants
 in its `params.ts`. It reads the load's own GRT powder parameters as its inputs, so any load simulates;
-its accuracy figures (V0 3.4 % rms) were measured upstream against fitted powders. The engine adds what
-the other engines have — GRT's recoil and OBT, the curve on the shared grid, gas leaks and the jump to
-the lands refused as `not-modelled` — and the CLI reaches it with `--engine bi-verified`.
+its accuracy figures (V0 3.4 % rms) were measured upstream against fitted powders. With a fit
+(`simulateBi(load, fit)`), the eight values the fit carries — Ba, a₀, z₁, z₂, Q_ex, κ and the two
+densities — replace the load's powder parameters for that simulation; the app's BI Verified applies the
+bundled fits that way (`state/powder-fits.ts`), while the bare engine and the CLI keep the load's own.
+The engine adds what the other engines have — GRT's recoil and OBT, the curve on the shared grid, gas
+leaks and the jump to the lands refused as `not-modelled` — and the CLI reaches it with
+`--engine bi-verified`.
 
 `test/grt-parity.test.ts` compares the engine with results captured from GRT itself
 (`test/reference/grt`): peak pressure, muzzle velocity and barrel time agree to within 10⁻¹⁴, and the

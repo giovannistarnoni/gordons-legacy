@@ -70,6 +70,7 @@ export const es: Messages = {
   'toolbar.engine': 'Motor',
   'toolbar.engineHelp': "Elige el modelo de cálculo. Las pocas comparaciones con presiones medidas muestran diferencias importantes; ninguno de los dos motores ha demostrado una precisión suficiente para desarrollar cargas.",
   'engine.researchWarning': "Motor de investigación {name}: valores experimentales, no datos de recarga. En las pocas comparaciones con presiones medidas cerca del máximo, quedó claramente por debajo del pico medido. Ninguno de los dos motores establece que una carga sea segura: use los datos publicados por el fabricante del componente.",
+  'engine.powderFit': "{name} simula esta carga con el modelo de pólvora ajustado para {powder} ({status}), no con los valores de pólvora propios de la carga. GRT Traditional conserva los de la carga.",
   'components.noLoad': 'Abra primero una carga: los archivos de pólvora y de proyectil sustituyen un componente de la carga abierta.',
   'components.chooseProjectile': 'Elegir un proyectil',
   'choice.cancel': 'Cancelar',

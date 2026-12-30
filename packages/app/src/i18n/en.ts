@@ -69,6 +69,7 @@ export const en = {
   'toolbar.engine': 'Engine',
   'toolbar.engineHelp': "Selects the calculation model. Limited comparisons with measured pressures show substantial discrepancies; none of the engines has established accuracy for load development.",
   'engine.researchWarning': "{name} is an alternative engine: experimental figures, not load data, and no comparison with measured firings has established it. Neither engine establishes a safe charge: use the component maker’s published data.",
+  'engine.powderFit': "{name} simulates this load with the fitted powder model for {powder} ({status}), not the load’s own powder values. GRT Traditional keeps the load’s own.",
   'components.noLoad': 'Open a load first: powder and projectile files replace a component of the open load.',
   'components.chooseProjectile': 'Choose a projectile',
   'choice.cancel': 'Cancel',

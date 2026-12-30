@@ -94,9 +94,11 @@ src/
   data/                 community-components.json: the CC0 community components bundled for a first
                         offline visit (tools/data/build-community.ts); grt-catalogue.json: GRT's own
                         catalogue, the data repository's grt/ documents as they are
-                        (tools/data/build-grt-catalogue.ts); online, the app takes both from the data
-                        repository through @gordons-legacy/data, keeping a bundled copy the
-                        repository delivered nothing of
+                        (tools/data/build-grt-catalogue.ts); powder-fits.json: the BallisticaInterna
+                        powder fits the BI Verified engine applies per load
+                        (tools/data/build-powder-fits.ts, state/powder-fits.ts); online, the app takes
+                        the components from the data repository through @gordons-legacy/data, keeping
+                        a bundled copy the repository delivered nothing of
   sync/                 the bench ↔ phone exchange (issue #21): what is exchanged and how it merges
                         (sync-payload.ts), cutting it into QR frames and back (qr-frames.ts), reading a QR
                         code from the camera (qr-decoder.ts)

@@ -70,6 +70,7 @@ export const de: Messages = {
   'toolbar.engine': 'Modell',
   'toolbar.engineHelp': "Wählt das Rechenmodell. Die wenigen Vergleiche mit gemessenen Drücken zeigen erhebliche Abweichungen; keines der Modelle hat eine für die Ladungsentwicklung ausreichende Genauigkeit belegt.",
   'engine.researchWarning': "Forschungsmodell {name}: experimentelle Werte, keine Ladedaten. In den wenigen Vergleichen mit gemessenen Drücken nahe dem Höchstwert lag es deutlich unter der gemessenen Spitze. Keines der beiden Modelle belegt, dass eine Ladung sicher ist: Verwenden Sie die veröffentlichten Daten des Komponentenherstellers.",
+  'engine.powderFit': "{name} simuliert diese Ladung mit dem angepassten Pulvermodell für {powder} ({status}), nicht mit den Pulverwerten der Ladung selbst. GRT Traditional behält die eigenen Werte der Ladung.",
   'components.noLoad': 'Öffnen Sie zuerst eine Ladung: Pulver- und Geschossdateien ersetzen eine Komponente der geöffneten Ladung.',
   'components.chooseProjectile': 'Geschoss wählen',
   'choice.cancel': 'Abbrechen',

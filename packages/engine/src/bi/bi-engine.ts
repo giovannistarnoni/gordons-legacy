@@ -8,6 +8,7 @@ import { isFiniteSimulation } from '../simulation-check.ts';
 import { chamberVolume, type LoadInput, type SimResult } from '@gordons-legacy/bi-solver';
 import { simulate as biSimulate } from '@gordons-legacy/bi-solver';
 import { toBiInput } from './adapter.ts';
+import type { PowderModelFit } from './powder-fit.ts';
 
 /** Points of the resampled curve, as the other engines' grid. */
 const CURVE_POINTS = 2000;
@@ -18,6 +19,9 @@ const CURVE_POINTS = 2000;
  * its `docs/MODEL.md`), fed from a load's own GRT powder parameters. The solver treats the GRT
  * vivacity and form-function coefficients as its own inputs, so a load simulates with whatever powder
  * data it carries; the upstream calibration refined the solver's constants, not the powder models.
+ * The upstream per-powder fits therefore return as powder models of their own: the app's BI Verified
+ * simulates a load whose powder has a fit with the fit's burn values (powder-fit.ts), the bare engine
+ * and the CLI keep the load's.
  */
 export const biVerified: Engine = {
   id: 'bi-verified',
@@ -25,7 +29,12 @@ export const biVerified: Engine = {
   simulate: (load: Load) => simulateBi(load),
 };
 
-export function simulateBi(load: Load): SimulationResult {
+/**
+ * Simulates a load with the BI solver. With a `fit`, the powder's burn values come from the fit instead
+ * of the load's own (powder-fit.ts); the app's BI Verified applies the BallisticaInterna fits that way,
+ * and the bare engine and the CLI keep the load's parameters.
+ */
+export function simulateBi(load: Load, fit?: PowderModelFit): SimulationResult {
   const inputs = grtInputs(load);
   const problems = validateInputs(inputs);
   if (problems.length > 0) return { ok: false, problems };
@@ -33,7 +42,7 @@ export function simulateBi(load: Load): SimulationResult {
   if (inputs.gasLeaks.length > 0 || inputs.jumpToLands > 0) {
     return { ok: false, problems: [{ code: 'not-modelled', path: inputs.gasLeaks.length > 0 ? 'barrel.gasLeaks' : 'barrel.jumpToLands' }] };
   }
-  const biInput = toBiInput(load);
+  const biInput = toBiInput(load, fit);
   const result = biSimulate(biInput);
   if (result.status !== 'ok') return { ok: false, problems: [biProblem(result)] };
   const simulation = results(load, inputs, biInput, result);
