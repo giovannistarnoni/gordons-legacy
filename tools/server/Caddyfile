@@ -1,0 +1,12 @@
+:80 {
+	root * /srv/balistica
+	encode zstd gzip
+
+	# The archive of loads and guns: the balistica-archive service on this host.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+
+	try_files {path} /index.html
+	file_server
+}

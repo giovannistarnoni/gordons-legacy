@@ -31,6 +31,8 @@ export interface ToolbarState {
 export interface ToolbarActions {
   newLoad: () => void;
   openFiles: (event: Event) => void;
+  /** Opens the archive dialog: the loads kept as files on the server. */
+  openArchive: () => void;
   save: () => void;
   exportFile: () => void;
   undo: () => void;
@@ -63,6 +65,9 @@ export function toolbar(state: ToolbarState, actions: ToolbarActions, context: U
           ${icon('open')}<span>${t('toolbar.open')}</span>
           <input type="file" accept=${OPENED_FILES} multiple class="file-input" @change=${actions.openFiles} />
         </label>
+        <button class="tool" title=${t('toolbar.archiveOpenHelp')} @click=${actions.openArchive}>
+          ${icon('database')}<span>${t('toolbar.archiveOpen')}</span>
+        </button>
         <button class="tool" ?disabled=${!state.hasActiveLoad} title=${t('toolbar.saveHelp')} @click=${actions.save}>
           ${icon('save')}<span>${t('toolbar.save')}</span>
         </button>

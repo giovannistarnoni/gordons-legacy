@@ -239,7 +239,7 @@ export class LibraryView extends LitElement {
     try {
       await this.library.remove(entry.id);
       this.removeFailed = undefined;
-      this.fire('entry-removed', entry.id);
+      this.fire('entry-removed', { id: entry.id, name: entry.name });
     } catch {
       this.removeFailed = entry.name;
     }

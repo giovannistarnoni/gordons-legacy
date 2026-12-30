@@ -12,19 +12,21 @@ import { presetPreferences, type UnitPreferences, type UnitSystem } from '../uni
 import { indexedDbDataCache } from '../state/data-cache.ts';
 import { exampleLoad } from '../state/example-load.ts';
 import { download, saveTextFile } from '../state/file-saving.ts';
+import { archiveFileName, readArchiveDocument, removeArchiveDocument, saveArchiveDocument } from '../state/archive-documents.ts';
 import { createContext, type UiContext } from './context.ts';
 import { tabBar } from './tab-bar.ts';
 import { toolbar } from './toolbar.ts';
 import { withProjectile, withPropellant } from '../editor/components.ts';
 import { REPOSITORY } from './about-dialog.ts';
 import './choice-dialog.ts';
+import './archive-dialog.ts';
 import './chronograph-dialog.ts';
 import { readChronographCsv, type ChronographCsv } from '../measurements/chronograph-csv.ts';
 import './compare-view.ts';
 import type { CalibratedLoad } from './measurements-view.ts';
 import './library-view.ts';
 import './load-editor.ts';
-import { Library } from '../state/library.ts';
+import { Library, type LibraryEntry } from '../state/library.ts';
 import { EntryConflict } from '../state/entry-revision.ts';
 import { indexedDbStorage } from '../state/library-storage.ts';
 import { ComponentLibrary, type ComponentEntry } from '../state/components.ts';
@@ -38,6 +40,8 @@ import type { FirearmSave } from './firearm-dialog.ts';
 import './firearm-dialog.ts';
 import './firearm-picker.ts';
 import { indexedDbStore } from '../state/indexed-db.ts';
+import { remoteStorage } from '../state/remote-storage.ts';
+import { migrateLocalArchive } from '../state/archive-migration.ts';
 import './converter-dialog.ts';
 import './units-dialog.ts';
 import './close-document-dialog.ts';
@@ -114,15 +118,19 @@ export class AppShell extends LitElement {
   declare closeError: string;
   declare newLoadOpen: boolean;
   declare shortcutsOpen: boolean;
+  /** Whether the archive dialog is open: the loads kept as files on the server (archive-dialog.ts). */
+  declare archiveOpen: boolean;
   /** The browser's storage, or nothing when the browser refuses it (browser-storage.ts). */
   private readonly storage = browserStorage();
   private readonly store = new DocumentStore(this.storage, Date.now, 'deferred');
-  private readonly library = new Library(indexedDbStorage());
+  private readonly library = new Library(remoteStorage<LibraryEntry>('library'));
   private readonly saveDocument = documentSaver(this.store, this.library);
   /** Why the last save to the library failed, as shown to the user. */
   private lastSaveError = '';
+  /** Why the last write to the archive folder failed, as shown to the user. */
+  private lastArchiveError = '';
   private readonly components = new ComponentLibrary(indexedDbStore<ComponentEntry>('components'));
-  private readonly firearms = new FirearmLibrary(indexedDbStore<FirearmEntry>('firearms'));
+  private readonly firearms = new FirearmLibrary(remoteStorage<FirearmEntry>('firearms'));
   private readonly inventory = new Inventory(indexedDbStore<StockItem>('inventory'));
   private settings: Settings = loadSettings(this.storage, navigator.languages);
 
@@ -143,6 +151,7 @@ export class AppShell extends LitElement {
     this.closeError = '';
     this.newLoadOpen = false;
     this.syncOpen = false;
+    this.archiveOpen = false;
     this.batchBusy = false;
     this.batchError = '';
     this.shortcutsOpen = false;
@@ -159,7 +168,29 @@ export class AppShell extends LitElement {
     void this.components.useRepository(indexedDbDataCache(), (url) => fetch(url));
     // Ask the browser not to clear the library under storage pressure; it may still refuse.
     void navigator.storage?.persist?.();
+    this.migrateArchive();
     document.documentElement.lang = this.settings.language;
+  }
+
+  /**
+   * The archive of loads and guns lives on the server (tools/server/archive-api.py); whatever this
+   * browser's IndexedDB still holds moves there once, and the browser's copy is emptied, so that the
+   * archive never splits in two (archive-migration.ts). A failed reading means the archive or the
+   * browser's storage refused: the migration tries again at the next start.
+   */
+  private migrateArchive(): void {
+    void (async () => {
+      try {
+        await Promise.all([this.library.ready, this.firearms.ready]);
+        const moved = await migrateLocalArchive(remoteStorage<LibraryEntry>('library'), indexedDbStorage());
+        const movedGuns = await migrateLocalArchive(remoteStorage<FirearmEntry>('firearms'), indexedDbStore<FirearmEntry>('firearms'));
+        if (moved + movedGuns > 0) {
+          await Promise.all([this.library.refresh(), this.firearms.refresh()]);
+        }
+      } catch {
+        // Nothing to do but try again at the next start: the browser's copy is emptied only once up.
+      }
+    })();
   }
 
   protected override createRenderRoot(): HTMLElement {
@@ -202,6 +233,7 @@ export class AppShell extends LitElement {
         {
           newLoad: () => (this.newLoadOpen = true),
           openFiles: this.openFromInput,
+          openArchive: () => (this.archiveOpen = true),
           save: () => active && void this.saveToLibrary(active.id),
           exportFile: () => active && void this.exportFile(active.id),
           undo: () => active && this.store.undo(active.id),
@@ -304,6 +336,12 @@ export class AppShell extends LitElement {
         @load-firearms=${() => { if (this.publishedGuns === undefined) void this.readPublishedGuns(); }}
         @create-load=${(event: CustomEvent<Load>) => this.createDocument(event.detail)}
         @close=${() => (this.newLoadOpen = false)}></gl-new-load-dialog>
+      <gl-archive-dialog
+        .open=${this.archiveOpen}
+        .context=${this.context}
+        @close-dialog=${() => (this.archiveOpen = false)}
+        @open-document=${(event: CustomEvent<string>) => void this.openArchivedDocument(event.detail)}
+      ></gl-archive-dialog>
       <gl-shortcuts-dialog .open=${this.shortcutsOpen} .enabled=${this.settings.keyboardShortcuts} .context=${this.context}
         @shortcuts-change=${(event: CustomEvent<boolean>) => {
           this.settings = { ...this.settings, keyboardShortcuts: event.detail };
@@ -344,7 +382,10 @@ export class AppShell extends LitElement {
         @edit-firearm=${(event: CustomEvent<{ firearm: Firearm; id?: string; revision?: string }>) => (this.editedFirearm = event.detail)}
         @remove-firearm=${(event: CustomEvent<string>) => void this.removeFirearm(event.detail)}
         @open-entry=${(event: CustomEvent<string>) => this.openEntry(event.detail)}
-        @entry-removed=${(event: CustomEvent<string>) => this.store.unlink(event.detail)}
+        @entry-removed=${(event: CustomEvent<{ id: string; name: string }>) => {
+          this.store.unlink(event.detail.id);
+          void this.removeArchivedDocument(event.detail.name);
+        }}
         @import-files=${(event: CustomEvent<File[]>) => void this.importToLibrary(event.detail)}
         @backup=${() => void this.downloadBackup()}
         @restore=${(event: CustomEvent<File>) => void this.restoreBackup(event.detail)}
@@ -516,7 +557,11 @@ export class AppShell extends LitElement {
     this.commitTyping(id);
     try {
       const saved = await this.saveDocument(id);
-      if (saved) this.openErrors = this.openErrors.filter((message) => message !== this.lastSaveError);
+      if (saved) {
+        this.openErrors = this.openErrors.filter((message) => message !== this.lastSaveError);
+        // The folder on the server is the archive of files: the saved load is written there too.
+        await this.archiveSavedDocument(id);
+      }
       return saved;
     } catch (error) {
       // Another tab's newer version is not overwritten (library.ts); the edits stay open here.
@@ -832,6 +877,45 @@ export class AppShell extends LitElement {
       if (exported) this.openErrors = this.openErrors.filter((message) => message !== this.context.t('documents.exportFailed'));
     } catch {
       this.openErrors = [this.context.t('documents.exportFailed')];
+    }
+  }
+
+  /**
+   * Writes the saved load to the documents folder on the server, where the archive keeps its files
+   * (archive-documents.ts). The library already holds it; a refused write only misses the folder's
+   * copy, and the next save writes it again.
+   */
+  private async archiveSavedDocument(id: number): Promise<void> {
+    const document = this.store.documents.find((candidate) => candidate.id === id);
+    if (!document) return;
+    try {
+      await saveArchiveDocument(archiveFileName(document.name), serializeLoad(document.load));
+      this.openErrors = this.openErrors.filter((message) => message !== this.lastArchiveError);
+    } catch {
+      this.lastArchiveError = this.context.t('documents.archiveFailed');
+      this.openErrors = [this.lastArchiveError];
+    }
+  }
+
+  /** Reads one archived document and opens it in a tab, as opening a file does. */
+  private async openArchivedDocument(name: string): Promise<void> {
+    this.archiveOpen = false;
+    try {
+      const text = await readArchiveDocument(name);
+      const result = this.store.open(name, text);
+      if (result.ok) this.view = 'editor';
+      else this.openErrors = result.issues.filter((issue) => issue.severity === 'error').map((issue) => issue.message);
+    } catch {
+      this.openErrors = [this.context.t('archive.readFailed')];
+    }
+  }
+
+  /** The folder is the archive: a load removed from the library leaves no file behind. */
+  private async removeArchivedDocument(name: string): Promise<void> {
+    try {
+      await removeArchiveDocument(archiveFileName(name));
+    } catch {
+      // Left behind in the folder: harmless, and the next save of that name overwrites it.
     }
   }
 

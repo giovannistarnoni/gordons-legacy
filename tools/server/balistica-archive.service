@@ -1,0 +1,18 @@
+[Unit]
+Description=Balistica archive API (loads and guns, JSON records on disk)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/balistica/archive-api.py
+Restart=always
+RestartSec=2
+# Listens on 127.0.0.1:8787 only; Caddy proxies /api/* to it.
+Environment=ARCHIVE_DIR=/srv/balistica/archive
+Environment=DOCUMENTS_DIR=/srv/balistica/documents
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/srv/balistica/archive
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

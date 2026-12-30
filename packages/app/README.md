@@ -90,7 +90,11 @@ src/
                         Undo/Redo steps (document-history.ts), the one tab of the app that keeps open
                         loads for recovery (recovery-lock.ts), a store's first reading tried again
                         before its next write (stored-reading.ts), entry revisions that keep one tab
-                        from overwriting another's saves (entry-revision.ts)
+                        from overwriting another's saves (entry-revision.ts); the archive on the server —
+                        library and firearms as records behind /api/*, each write compared against the
+                        revision it was read at (remote-storage.ts), the IndexedDB-to-server migration
+                        that empties the browser's copy afterwards (archive-migration.ts), and the
+                        documents folder holding one JSON file per load (archive-documents.ts)
   data/                 community-components.json: the CC0 community components bundled for a first
                         offline visit (tools/data/build-community.ts); grt-catalogue.json: GRT's own
                         catalogue, the data repository's grt/ documents as they are
