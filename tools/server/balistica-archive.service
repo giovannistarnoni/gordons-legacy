@@ -11,7 +11,7 @@ Environment=ARCHIVE_DIR=/srv/balistica/archive
 Environment=DOCUMENTS_DIR=/srv/balistica/documents
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/srv/balistica/archive
+ReadWritePaths=/srv/balistica/archive /srv/balistica/documents
 PrivateTmp=true
 
 [Install]

@@ -3,10 +3,16 @@
 	encode zstd gzip
 
 	# The archive of loads and guns: the balistica-archive service on this host.
+	# The bare `handle` block matters: a top-level try_files would rewrite the
+	# URI to /index.html before this matcher ever sees it, and /api/* would
+	# fall through to the file server (found 2026-12-30: the health check
+	# passed on the SPA's own 200).
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8787
 	}
 
-	try_files {path} /index.html
-	file_server
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
 }
