@@ -17,7 +17,7 @@ Everything is exported from [`src/index.ts`](src/index.ts).
 | `importGrtCaliber`, `importGrtProjectiles`, `importGrtPropellant` | Import GRT component files. A `.projectile` file may hold several projectiles. |
 | `grtDatabaseRecord`, `importGrtDatabaseCaliber`, `importGrtDatabaseProjectile`, `importGrtDatabasePropellant` | Read a row of GRT's database (as exported, [docs/formats/grt-database.md](../../docs/formats/grt-database.md)) by its column names, and import it through the component files' mappings. `GRT_DATABASE_COLUMNS` lists each table's columns. |
 | `ImportResult`, `ImportIssue` | What importers return: the value, or a failure, with the issues found. |
-| `seatingDepth(load)` | Derived value: the load format stores the overall length, not the seating depth. |
+| `seatingDepth(load)` | The stored depth when the projectile carries one (GRT's `gdepth`, which GRT's simulation reads); otherwise derived from the case length, projectile length and overall length. |
 | `standardMaxPressures(cartridge)` | The CIP and SAAMI maximum pressures known for a cartridge: the user's entries, else the caliber definition's. |
 | `units` | SI conversion factors (`units.GRAIN`, `units.BAR`…). |
 

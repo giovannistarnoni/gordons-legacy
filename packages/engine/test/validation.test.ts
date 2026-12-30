@@ -58,7 +58,11 @@ describe('input validation', () => {
     // A thin projectile, so that seating it a whole case length deep still leaves room for the charge.
     [
       'a projectile seated as deep as the case is long',
-      (l) => ({ ...l, projectile: { ...l.projectile, diameter: 0.001 }, cartridge: { ...l.cartridge, overallLength: l.projectile.length } }),
+      (l) => ({
+        ...l,
+        projectile: { ...l.projectile, diameter: 0.001, seatingDepth: l.cartridge.caseLength },
+        cartridge: { ...l.cartridge, overallLength: l.projectile.length },
+      }),
       'seated-too-deep',
       'cartridge.overallLength',
     ],

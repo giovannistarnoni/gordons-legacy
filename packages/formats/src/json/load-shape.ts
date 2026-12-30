@@ -141,6 +141,7 @@ const projectile = {
   diameter: 'positive',
   mass: 'positive',
   length: 'positive',
+  seatingDepth: { optional: 'positive' },
   base: {
     variants: {
       field: 'shape',

@@ -203,6 +203,9 @@ export function solve(inputs: GrtInputs): GrtSolution {
     });
   };
 
+  // The grid: Δξ = ξ_E / 2000 per step, a point recorded while the accumulated expansion stays strictly
+  // below ξ_E. GRT's accumulation lands exactly on ξ_E for some loads and drops that point, so its curve
+  // can end one step short of the muzzle, with the muzzle velocity read from that last point.
   let expansion = 0;
   let previousExpansion = 0;
   let burntFraction = 0;
@@ -210,7 +213,7 @@ export function solve(inputs: GrtInputs): GrtSolution {
   let theta = 0;
 
   // Phase A: while the powder burns.
-  while (!(expansionAtMuzzle < expansion || burntFraction > 1) && points.length < MAXIMUM_STEPS) {
+  while (expansion < expansionAtMuzzle && !(burntFraction > 1) && points.length < MAXIMUM_STEPS) {
     const relativeStep = (expansion - previousExpansion) / expansionAtMuzzle;
     const timeStep = time.lastIncrement / 1000;
     const clamped = Math.min(expansion, expansionAtMuzzle);
@@ -244,7 +247,7 @@ export function solve(inputs: GrtInputs): GrtSolution {
   // Phase B: adiabatic expansion after burnout. GRT keeps the last burnt fraction (possibly a little
   // above 1) for the gas lost through leaks.
   const thetaAtBurnout = theta;
-  while (!(expansionAtMuzzle < expansion) && points.length < MAXIMUM_STEPS) {
+  while (expansion < expansionAtMuzzle && points.length < MAXIMUM_STEPS) {
     const relativeStep = (expansion - previousExpansion) / expansionAtMuzzle;
     const timeStep = time.lastIncrement / 1000;
     const clamped = Math.min(expansion, expansionAtMuzzle);

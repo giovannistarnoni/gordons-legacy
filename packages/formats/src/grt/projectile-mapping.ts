@@ -4,7 +4,7 @@ import { POUND_PER_SQUARE_INCH_MASS } from '../units.ts';
 import { readComponentInfo } from './component-info-mapping.ts';
 import type { GrtFields } from './grt-fields.ts';
 
-/** Maps the `projectile` section of a load. Its seating depth `gdepth` is read by the load importer. */
+/** Maps the `projectile` section of a load. */
 export function readLoadProjectile(fields: GrtFields): Projectile {
   return {
     name: fields.text('ProjectileName'),
@@ -14,12 +14,13 @@ export function readLoadProjectile(fields: GrtFields): Projectile {
     diameter: fields.quantity('Dbul', 'length', 'mm'),
     mass: fields.quantity('mp', 'mass', 'g'),
     length: fields.quantity('glen', 'length', 'mm'),
+    ...optionalProperty('seatingDepth', fields.optionalQuantity('gdepth', 'length', 'mm')),
     base: readBase(fields, { type: 'gTailType', length: 'gtailh', diameterA: 'gTailDiaA', diameterB: 'gTailDiaB' }),
     shotStartPressure: fields.quantity('gpressure', 'pressure', 'bar'),
     ...readSharedOptionalValues(fields),
     ubcsCode: fields.text('gUBCS'),
     // Last, once every mapped value has been read. `gfrictionUnlock` only unlocks a field in GRT's editor.
-    ...optionalProperty('unmapped', fields.unmappedValues(['gfrictionUnlock', 'gdepth'])),
+    ...optionalProperty('unmapped', fields.unmappedValues(['gfrictionUnlock'])),
   };
 }
 

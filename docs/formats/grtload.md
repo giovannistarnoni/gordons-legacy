@@ -60,7 +60,7 @@ Units as observed. Meanings marked (inferred) come from GRT's manual or context,
 | projectile | `mp` | g | Projectile mass |
 | projectile | `Dbul` | mm | Projectile diameter |
 | projectile | `glen` | mm | Projectile length |
-| projectile | `gdepth` | mm | Seating depth; always equals `caselen + glen − oal` |
+| projectile | `gdepth` | mm | Seating depth; GRT's simulation reads this value, not the one derived from `caselen + glen − oal` (the two differ in a few loads, a stored `glen` carrying floating-point junk) |
 | projectile | `g1bc`, `g7bc` | | Ballistic coefficients |
 | projectile | `gfriction`, `gfrictionUnlock` | bar | Bullet resistance, relative to GRT's default (0 = default, may be negative; manual p. 33); the flag only unlocks the editor field |
 | projectile | `gpressure` | bar | Initial pressure: the gas pressure at which the projectile starts to move (manual p. 33) |

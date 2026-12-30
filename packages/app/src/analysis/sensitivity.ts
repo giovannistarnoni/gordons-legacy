@@ -1,5 +1,5 @@
 import type { Engine } from '@gordons-legacy/engine';
-import type { Load } from '@gordons-legacy/formats';
+import { seatingDepth, type Load } from '@gordons-legacy/formats';
 
 /**
  * How the peak pressure moves when a load varies the way loads do on the bench: a little more powder,
@@ -33,7 +33,11 @@ export function vary(load: Load, variation: Variation): Load {
     case 'charge':
       return { ...load, charge: { ...load.charge, mass: load.charge.mass * (1 + VARIATIONS.charge) } };
     case 'seating':
-      return { ...load, cartridge: { ...load.cartridge, overallLength: load.cartridge.overallLength - VARIATIONS.seating } };
+      return {
+        ...load,
+        cartridge: { ...load.cartridge, overallLength: load.cartridge.overallLength - VARIATIONS.seating },
+        projectile: { ...load.projectile, seatingDepth: (load.projectile.seatingDepth ?? seatingDepth(load)) + VARIATIONS.seating },
+      };
     case 'caseCapacity':
       return { ...load, cartridge: { ...load.cartridge, caseCapacity: load.cartridge.caseCapacity * (1 - VARIATIONS.caseCapacity) } };
     case 'projectileMass':

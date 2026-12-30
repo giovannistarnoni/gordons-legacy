@@ -28,7 +28,7 @@ the formula says so, because reproducing GRT means reproducing its conversions.
 | V_case | case capacity | `cartridge.caseCapacity` |
 | x_e | barrel length | `barrel.length` |
 | L_case | case length | `cartridge.caseLength` |
-| d | seating depth | derived: L_case + L_p − overall length |
+| d | seating depth | `projectile.seatingDepth` (GRT's `gdepth`), which the simulation reads; derived L_case + L_p − overall length when the file has none |
 | L_tw | twist length | `barrel.twistLength` |
 | p_s | initial pressure, in **bar** | `projectile.shotStartPressure` / 10⁵ |
 | f_r | bore resistance adjustment, in **bar** | `projectile.boreResistanceAdjustment` / 10⁵ |
@@ -95,7 +95,11 @@ Then:
 
 ξ runs from 0 in steps of Δξ = max(0.001, ξ_E / 2000). At each ξ, with ξ_c = min(ξ, ξ_E), the
 projectile is at x = x_eff · ξ_c / ξ_E, and the relative step is Δ = (ξ_c − ξ_c,previous) / ξ_E.
-Phase A runs while ξ ≤ ξ_E and z ≤ 1; phase B continues after burnout until ξ > ξ_E.
+Phase A runs while ξ < ξ_E and z ≤ 1; phase B continues after burnout until ξ ≥ ξ_E. GRT records a
+point only while the accumulated expansion stays strictly below ξ_E: for some loads the accumulation
+lands exactly on ξ_E at the last step and GRT drops that point, so the curve can end one step short
+of the muzzle, the muzzle velocity read from that last point (confirmed on two corpus loads against
+native GRT 2040; with the `≤` endpoint one load came out a step long and its v0 off by 0.11 m/s).
 
 State carried between steps: z, the smoothed vivacities B₁ and B, their running sum S and count n,
 the smoothed pressure p̃, the velocity v, the position x, and the cumulative energies.
@@ -195,7 +199,7 @@ E_pr = 75.09815610370678 J (`CORE_PRIMER_ENERGY_FACTOR`) and V_b the initial cha
 During phase A only, after each point is added and the time T updated: with c = T · r, while c ≤ j,
 recompute V_b with the geometry above at seating depth d − c, then V₀ and ξ_E = x_eff · A / V₀. The next
 step uses them: the travel x = x_eff · ξ_c / ξ_E, the relative step, the pressure and the end of the loop
-(ξ > ξ_E) all read the current ξ_E; Δξ keeps its initial value. Once c > j, V_b stays at its last value.
+(ξ ≥ ξ_E) all read the current ξ_E; Δξ keeps its initial value. Once c > j, V_b stays at its last value.
 
 Consequences: a jump shorter than the distance covered by the first time step has no effect (0.1 mm on
 the .327 Federal fixture), and the chamber ends a little smaller than with the full jump, since the

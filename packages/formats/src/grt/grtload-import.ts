@@ -167,8 +167,8 @@ function applyShotStartPressure(caliberFields: GrtFields, projectile: Projectile
 }
 
 /**
- * GRT stores the seating depth, which the load format derives from the case length, projectile length
- * and overall length. Warn if GRT's value disagrees with the derived one.
+ * GRT stores the seating depth, which the load format otherwise derives from the case length, projectile
+ * length and overall length. Its simulation reads the stored one; warn when they disagree.
  */
 function checkSeatingDepth(load: Load, projectileFields: GrtFields, log: IssueLog): void {
   const stored = projectileFields.optionalQuantity('gdepth', 'length', 'mm');
@@ -177,7 +177,7 @@ function checkSeatingDepth(load: Load, projectileFields: GrtFields, log: IssueLo
     log.warning(
       'inconsistent-values',
       `GRT's seating depth (${stored * 1000} mm) differs from case length + projectile length − overall ` +
-        `length (${(derived * 1000).toFixed(3)} mm); the overall length was kept.`,
+        `length (${(derived * 1000).toFixed(3)} mm); GRT's was used, as its simulation does.`,
       'projectile/gdepth',
     );
   }

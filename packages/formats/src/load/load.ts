@@ -102,9 +102,12 @@ export interface ImportOrigin {
 }
 
 /**
- * Depth of the projectile's base below the case mouth, m: case length plus projectile length minus
- * overall length.
+ * Depth of the projectile's base below the case mouth, m: the projectile's stored `seatingDepth` (GRT
+ * `gdepth`), which its simulation reads, or else case length plus projectile length minus overall length.
  */
 export function seatingDepth(load: Pick<Load, 'cartridge' | 'projectile'>): number {
-  return load.cartridge.caseLength + load.projectile.length - load.cartridge.overallLength;
+  return (
+    load.projectile.seatingDepth ??
+    (load.cartridge.caseLength + load.projectile.length - load.cartridge.overallLength)
+  );
 }

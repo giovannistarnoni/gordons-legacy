@@ -12,8 +12,11 @@ field there documents its meaning, unit and GRT counterpart. This page gives the
   coefficients are in kg/m² (1 lb/in² = 703.0696 kg/m²). Display units belong to the UI, not to files.
 - **Optional fields** are left out when unknown. GRT writes 0 for "not given" (twist, gun mass,
   ballistic coefficients); the importer leaves those fields out instead.
-- **No redundant values.** A value derived from others isn't stored: the seating depth follows from the
-  case length, projectile length and overall length.
+- **No redundant values.** A value derived from others isn't stored. One exception: the seating depth
+  (`projectile.seatingDepth`, optional). GRT's simulation reads the depth stored in the file (`gdepth`),
+  not the one derived from the lengths, and in a few loads the two differ (a stored `glen` carrying
+  floating-point junk shifts the derived value by up to 0.1 µm). Without the stored value, it follows
+  from the case length, projectile length and overall length.
 - **Model coefficients in their model's convention.** The propellant's `burnModel` has a `kind`; the
   meaning and units of its coefficients are those of that model (`grt` for GRT's model). Physical
   properties of the powder (heat of explosion, covolume, densities) are in SI.

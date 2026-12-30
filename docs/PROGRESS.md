@@ -31,6 +31,38 @@ BI's 46 → UI. A personal corpus of 54 `.grtload` (28× .308 Win, 22× 6.5 Cree
 (`grt-corpus/`, results per load plus a summary table). Deployment: LAN Proxmox CT 101 `balistica`
 (Debian 13, caddy :80 serving the dist at 192.168.0.101), driven by `deploy.sh` in the workspace.
 
+**Capture oracle: native Linux GRT 2040 on CT 101 (2026-12-30).** The corpus captures run on the CT
+beside the served app — the 32-bit Linux build natively (Debian i386 stack from apt, no Wine), under
+Xvfb `:91` with openbox. `tools/grt-capture` recognises both builds (setup.sh, run.sh, README); the
+bridge takes GRT's Linux argument `--ipcfile /tmp/….ipc` and connects through the Unix domain socket
+(quoted, fused into one argument), and `Load_File` takes a plain path. GRT's first run needs a window
+manager for the dialogs: the EULA ("Understood & accepted" + OK — Return is Cancel, and closing it
+exits GRT) and the arrangement dialog (Skip). `clear-execstack.py` clears the executable-stack flag on
+`confrmwrk.so`, `guifrmwrk.so` and `sslsocket.so` (glibc 2.41 refuses it; execstack/prelink are gone
+from Debian 13). Proven end-to-end: the .327 Federal fixture captures natively and matches the engine
+to 4.6e-16 (Pmax) and exactly (v0), the same numbers the Wine capture gave. Then: capture all 54
+corpus loads → `grt-corpus/grt-ref/`, parity, then powder fits (BI's 46 vs GRT's
+227 — the corpus loads' powders are GRT's).
+
+**Parity with GRT: 52/54, root-caused, fixed — 54/54 (2026-12-30).** All 54 corpus loads captured
+natively; `compare.ts` against the engine: 52 at machine precision, 2 outliers. Version check first:
+the 2030 Windows build under Wine on the same CT (`/opt/grt2030/` + `/opt/grt2030-prefix/`,
+`GRT_UNDER_WINE=1`), 6 loads captured — win184 bit-exact 2030 vs 2040, fox100/gmx168 differ only at
+the 15th decimal (Wine vs native FP noise) → same engine, so the outliers are GL porting
+discrepancies. **win184**: GL derived the seating depth from `glen`'s FP junk (39.999919999999996),
+getting 20.05992 mm, while GRT's simulation reads the stored `gdepth` 20.06 → V₀ off 3.4e-6 rel →
+ξ_E → θ → 8th-digit physics divergence (z ratio 1.0000035509 at step 1, decaying; the x-grid is
+identical because x[i] = travel·i·0.0005 is ξ_E-independent; GRT's curve origin x[0] = caselen −
+gdepth confirms it). **fox100**: purely the grid endpoint — with the gdepth-corrected ξ_E the
+accumulated 2000th step lands exactly on ξ_E; GRT drops that point (2000 points, the muzzle velocity
+read one step short of the muzzle), GL kept it (2001, clamped) → v0 off 0.11 m/s. Fixes:
+`Projectile.seatingDepth` carries `gdepth` and `seatingDepth()` prefers it (precedent:
+`applyShotStartPressure`, the caliber's `ps` wins over `gpressure`; the `checkSeatingDepth` warning
+reworded — GRT's was used, as its simulation does); strict `<` in both phase loops. Result: **54/54
+within 1e-12** (win184 Pmax 1.2e-16, v0 exact; fox100 Pmax 5.8e-16, v0 9.9e-16); the app's field
+setter and the sensitivity analysis write the stored depth beside the overall length. 1.071/1.071
+tests, `tsc` clean. `curve-diff.ts` stays as compare.ts's companion for future outliers.
+
 **Phase 1 done (engine graft).** The solver is vendored verbatim as `packages/bi-solver` (upstream
 `packages/solver`, GPL-3.0-or-later, zero dependencies, its 20 tests run here); `packages/engine/src/bi/`
 adapts a `Load` to `LoadInput` (kelvin→Celsius, base shapes) and maps `SimResult` back with GRT's recoil
@@ -64,9 +96,9 @@ a tie at every factor and every sensitivity variant; on Hodgdon's manual alone B
 engine. 1.071/1.071 tests. Next: GRT as capture oracle (i686 stack), chrono data if Giovanni has any,
 then powder fits (BI's 46 vs GRT's 227 — the corpus loads' powders are GRT's).
 
-Next: Phase 2 validation — generalise the pressure harness to N engines and score BI against the 126
-published conditions (no extra data needed), GRT as capture oracle once the i686 stack runs, chrono data
-if Giovanni has any; then powder fits.
+Next: powder fits — BI's 46 fitted powders against GRT's 227 models (the corpus loads' powders are
+GRT's, the same models #22's pressure study scores); chrono data for the 54 loads if Giovanni has
+any (open question of 2026-12-30: MagnetoSpeed/Labradar records).
 
 Pickup 2026-11-04, #19 (GRT's database): the importer, the catalogue, the app's bundled copy and the
 data repository's files are done; see the Log. Deployed, and
@@ -154,6 +186,9 @@ Reverse-engineering workspace (local, never committed; procedure in `docs/model/
 
 | Date | Decision | By |
 |---|---|---|
+| 2026-12-30 | GRT's stored `gdepth` wins over the derived seating depth: the format keeps it as `projectile.seatingDepth` (optional), `seatingDepth()` prefers it, and the app's field setter and the sensitivity analysis write it beside the overall length. GRT's simulation reads the stored value; the derived one differs in a few loads (a stored `glen` carrying floating-point junk), which was win184's 8th-digit divergence. Precedent: `applyShotStartPressure` (the caliber's `ps` wins over `gpressure`). The json-v1 "no redundant values" rule carries the exception. | Agent (root cause, 54-load parity) |
+| 2026-12-30 | The integration grid's endpoint is strict: a point is recorded while the accumulated expansion stays strictly below ξ_E (both phase loops). GRT drops the point where the accumulation lands exactly on ξ_E, so a curve can end one step short of the muzzle — fox100's 0.11 m/s v0 offset. | Agent (root cause, 54-load parity) |
+| 2026-12-30 | The capture oracle is the 32-bit Linux build of GRT 2040 run natively on the LAN CT 101 (Debian i386 stack, Xvfb + openbox), not Wine: Debian is the distro GRT's Linux build was built for, and the CT hosts the app anyway. `tools/grt-capture` supports both builds. | Giovanni |
 | 2026-12-30 | The pressure study takes N engines: GRT Traditional stays the reference every paired loss difference is taken against, a condition is paired when every engine simulates it, and the application's evidence table is keyed by engine id so the review shows the selected engine's records. BI joins as the third engine. | Agent (issue #22/#31 protocol, extended) |
 | 2026-12-30 | The app's engine choice offers all three engines. An alternative to GRT Traditional carries "(not validated)" in its own name (R1's convention, BI follows it) and one neutral warning banner covers whichever alternative is selected; the banner no longer quotes R1's measured-under-peak behaviour. | Agent (R1 precedent) |
 | 2026-12-30 | Upstream issues triaged for the fork: #22 is Phase 2's vehicle — generalise `tools/validation/pressure.ts` from its two-engine pair to N engines and score BI against the published piezo conditions; #35 (R2) stays on hold until the maintainer's go-ahead; #21 backlog. | Agent |
@@ -280,11 +315,16 @@ Reverse-engineering workspace (local, never committed; procedure in `docs/model/
 - Pressure validation needs published loads with measured pressures and matching components (powder
   model, exact bullet length): can the maintainer point to such data (Hodgdon/Alliant pressure data,
   pressure-trace recordings)? See `docs/model/validation.md`.
+- Chronograph data for the 54 corpus loads (fork): powder fitting needs measured velocities as targets,
+  the way BI fitted its 46 powders. Do the loads have MagnetoSpeed/Labradar records? Asked Giovanni
+  2026-12-30, awaiting an answer.
 
 ## Log
 
 | Date | Entry |
 |---|---|
+| 2026-12-30 | **Parity with GRT: 52/54, root-caused, fixed — 54/54.** `compare.ts` against the 54 native references: 52 at machine precision, 2 outliers. Version check first: the 2030 Windows build under Wine on the same CT (`/opt/grt2030/` + `/opt/grt2030-prefix/`, Wine 10.0, `GRT_UNDER_WINE=1`), 6 loads captured to `/opt/grt2030-ref/` — win184 bit-exact 2030 vs 2040, fox100/gmx168 differ only at the 15th decimal (Wine vs native FP noise) → same engine, so the outliers are GL porting discrepancies. **win184**: GL derived the seating depth from `glen`'s FP junk (39.999919999999996), getting 20.05992 mm, while GRT's simulation reads the stored `gdepth` 20.06 → V₀ off 3.4e-6 rel → ξ_E → θ → 8th-digit physics divergence (z ratio 1.0000035509 at step 1, decaying; the x-grid is identical because x[i] = travel·i·0.0005 is ξ_E-independent; GRT's curve origin x[0] = caselen − gdepth confirms it). **fox100**: purely the grid endpoint — with the gdepth-corrected ξ_E the accumulated 2000th step lands exactly on ξ_E; GRT drops that point (2000 points, the muzzle velocity read one step short of the muzzle), GL kept it (2001, clamped) → v0 off 0.11 m/s. Fixes: `Projectile.seatingDepth` carries `gdepth` and `seatingDepth()` prefers it (precedent `applyShotStartPressure`; the `checkSeatingDepth` warning reworded — GRT's was used, as its simulation does); strict `<` in both phase loops; the app's field setter and the sensitivity analysis write the stored depth beside the overall length; json-v1 documents the exception to "no redundant values". Result: 54/54 within 1e-12 (win184 Pmax 1.2e-16, v0 exact; fox100 Pmax 5.8e-16, v0 9.9e-16); gmx150 stays exact (its ξ_E shifts 1 ulp). 1.071/1.071 tests, `tsc` clean. `curve-diff.ts` stays as `compare.ts`'s companion for future outliers; the one-off probes were removed. |
+| 2026-12-30 | **Capture oracle running natively on CT 101 (no Wine).** GRT 2040 (32-bit Linux build) installed under `/opt/grt`, run under Xvfb `:91` + openbox: i386 stack from apt, Node 24 at `/opt/node24`, execstack flag cleared on three `.so` files (`tools/grt-capture/clear-execstack.py`; glibc 2.41 refuses GRT's, execstack/prelink gone from Debian 13). First run needs two dialogs dismissed by mouse (absolute coords, xwininfo frame): the EULA — Return is Cancel and closing it exits GRT with 0 — and the arrangement dialog. The plugin manifest's `launch-linux` runs `capture.sh`; GRT passes `--ipcfile "/tmp/….ipc"` (quoted, fused) and the bridge connects through the Unix socket. GRT reports version 2021.2030-NIGHTLY like the Wine build. `tools/grt-capture` supports both builds (setup.sh, run.sh, bridge.ts, simulate.ts, README). Proven: .327 Federal fixture captured natively, `compare.ts` Pmax 4.6e-16, v0 exact — the same Pmax to all digits as the 2026-10-13 Wine capture (1961.524121728012688 bar). Corpus capture: 54/54 loads captured on the CT, references in `grt-corpus/grt-ref/`; parity in the entry above. |
 | 2026-11-05 | **Release v2026.11.05 prepared.** The only release was still v2026.10.15, 160 commits behind `main`, while the site was current. README links v2026.11.05; pushing the tag `v2026.11.05` makes the Release workflow publish the single-file copy and the site zip. Check after each deploy that the latest release matches `main`. |
 | 2026-11-04 | **Private details removed (Julien).** Nothing in either repository says how GRT's data was authorised: files, the data files' provenance, PR and issue texts, and the history of both `main`s (rewritten and force-pushed; the old commits stay reachable only through the data PRs #5 and #6 until GitHub support purges them). Cartridge aliases (`cartridge-choice.ts`): makers' spellings matched to GRT's definitions (`30-06 SPRG`, `.380 Auto`, `5.56x45mm NATO` as CIP's `.223 Rem.`, `WBY MAG`, `350 LGND`, `6.5 CRDMR`, `.44 Magnum`); 78 % → 89 % of the 9,216 published guns name a defined cartridge. |
 | 2026-11-04 | **#19 GRT's database imported and published (app side).** The export at `gordons-legacy-export/` holds the three tables only; the `README.md`/`MANIFEST.json` the entry below mentions are not there, and its account of the 13 missing rows (overflow records evicted from the cache) does not hold for the powders: in the 2026-10-14 snapshot (a separate GRT run, same 683 powder rows to the bit), the powder table's interior B-tree page splits the row ids among leaves that cover the whole range with no cell for any of the 9, and an overflowing record would still keep a cell there. They were not in the table; deletion is likely (676 is still a B-tree divider key, so that row existed) but AUTOINCREMENT can skip ids. The 4 projectile gaps could not be checked. Column names from the schema's `CREATE TABLE` statements (`grt-database-tables.ts`); the importer reuses the component files' mappings (`grt-database-import.ts`; three projectile columns spelled differently, bookkeeping columns dropped, `\u` escapes decoded). All 6,911 rows import with no error or warning. Checked against GRT's own copies in the 67 loads of the maintainer's folder: every powder lot identical in some load, the others differing only in `k` and `Ba` by one ratio (OBT velocity fits); bullets and cartridges identical but for masses the user typed and a rounded maximum. `tools/data/build-grt-catalogue.ts` publishes 6,450 (577 cartridges, 5,646 bullets, 227 powders) in 147 documents and lists the 461 left out (`docs/data/grt-catalogue.md`). The app bundles them (`grt-catalogue.json`), labels them GRT, prefers GRT's cartridge definitions over the community's; with them **78 % of the 9,216 published guns** name a cartridge the app defines, against 13 %. `export-repository.ts` writes `grt/` (only additions to the data repository), `validate-repository.ts` reads it: 635 files, 0 problems. Headless Chromium on the single-file build: 239 powders (12 community, 227 GRT) labelled GRT, the bullet picker opens in 334 ms on 906 bullets of the load's diameter. Codex (gpt-6.1-sol, xhigh) reviewed it: 52,560 numeric checks of the mapping passed, no wording presents a charge as safe; its five findings fixed (a withdrawn document left selectable and a partial cache dropping the whole bundle: entries now merge by document; a cross-check tie picking arbitrary bullet variants; the gap evidence stated too strongly; identical definitions defeating the cartridge preference). 1,043 tests. |

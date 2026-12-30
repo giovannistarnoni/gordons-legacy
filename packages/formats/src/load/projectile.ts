@@ -21,6 +21,12 @@ export interface Projectile {
   mass: number;
   /** Overall length, m. GRT `glen`. */
   length: number;
+  /**
+   * Depth of the projectile's base below the case mouth, m, when the load stores it directly. GRT `gdepth`.
+   * Loads keep it consistent with case length + projectile length − overall length, but GRT's simulation
+   * reads the stored value, so `seatingDepth()` prefers it when present.
+   */
+  seatingDepth?: number;
   /** Shape of the base, which changes the volume left for powder gas in the case. */
   base: ProjectileBase;
   /**

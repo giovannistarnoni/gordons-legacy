@@ -215,13 +215,18 @@ export const FIELD_GROUPS: FieldGroup[] = [
           set: (l, v) => (l.projectile.base.shape === 'flat' ? l : { ...l, projectile: { ...l.projectile, base: { ...l.projectile.base, [key]: v } } }),
         }),
       ),
-      // The seating depth isn't stored: setting it moves the overall length, as in GRT.
+      // The seating depth: GRT stores it as `gdepth`, and setting it moves the overall length too,
+      // as in GRT.
       number({
         path: 'cartridge.overallLength',
         label: 'field.seatingDepth',
         kind: 'length',
         get: (l) => seatingDepth(l),
-        set: (l, v) => ({ ...l, cartridge: { ...l.cartridge, overallLength: l.cartridge.caseLength + l.projectile.length - v } }),
+        set: (l, v) => ({
+          ...l,
+          cartridge: { ...l.cartridge, overallLength: l.cartridge.caseLength + l.projectile.length - v },
+          projectile: { ...l.projectile, seatingDepth: v },
+        }),
       }),
       {
         type: 'derived',

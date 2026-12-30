@@ -71,8 +71,10 @@ describe('a .327 Federal Magnum load from the community corpus', () => {
     expect(load.projectile.ballisticCoefficientG7).toBeUndefined();
   });
 
-  test('derives the seating depth GRT stored', () => {
-    expect(seatingDepth(load)).toBeCloseTo(5.05e-3, 9);
+  test('keeps the seating depth GRT stored', () => {
+    // GRT's simulation reads `gdepth`; the format keeps it instead of deriving it from the lengths.
+    expect(load.projectile.seatingDepth).toBeCloseTo(5.049999999999999e-3, 15);
+    expect(seatingDepth(load)).toBe(load.projectile.seatingDepth);
   });
 
   test('converts the propellant and keeps the burn model in GRT convention', () => {
