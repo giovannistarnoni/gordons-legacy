@@ -24,7 +24,12 @@ if ! [ -e /tmp/.X11-unix/X$DISPLAY_NUMBER ]; then
 fi
 
 wineserver -k 2>/dev/null || true
-(cd "$CACHE/grt" && wine GordonsReloadingTool.exe >/dev/null 2>&1 &)
+# The Windows build runs under Wine; the 32-bit Linux build runs natively on its i386 stack.
+if [ -f "$CACHE/grt/GordonsReloadingTool.exe" ]; then
+  (cd "$CACHE/grt" && wine GordonsReloadingTool.exe >/dev/null 2>&1 &)
+else
+  (cd "$CACHE/grt" && ./GordonsReloadingTool >/dev/null 2>&1 &)
+fi
 trap 'wineserver -k 2>/dev/null || true' EXIT
 
 # Wait for the bridge, which GRT starts once its window is up.

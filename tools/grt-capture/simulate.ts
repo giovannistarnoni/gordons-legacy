@@ -16,6 +16,16 @@ export interface GrtSimulation {
   curve: GrtCurvePoint[];
 }
 
+/**
+ * GRT's `Load_File` path for a working file: a Wine drive path under Wine (`Z:\…`), the plain
+ * native path for the Linux build.
+ */
+function grtFilePath(workPath: string): string {
+  return process.platform === 'win32' || process.env.GRT_UNDER_WINE === '1'
+    ? `Z:${workPath.replaceAll('/', '\\')}`
+    : workPath;
+}
+
 /** Simulates the load file text in GRT. `name` identifies the working file and must be file-name safe. */
 export async function simulateInGrt(client: GrtIpcClient, loadText: string, name: string): Promise<GrtSimulation> {
   mkdirSync(WORK_DIRECTORY, { recursive: true });
@@ -24,7 +34,7 @@ export async function simulateInGrt(client: GrtIpcClient, loadText: string, name
   const workPath = join(WORK_DIRECTORY, `${caption}.grtload`);
   writeFileSync(workPath, loadText);
 
-  await client.loadFile(`Z:${workPath.replaceAll('/', '\\')}`);
+  await client.loadFile(grtFilePath(workPath));
   const tab = await waitForTab(client, caption);
   const simulation = await client.tabResults(tab);
   if (simulation.results['invalidData'] === 'true') throw new Error('GRT reports invalid data for this load');

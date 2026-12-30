@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
 <GordonsReloadingTool>
   <!--
-  Gordon's Legacy capture plugin. GRT starts capture.bat at startup with "ipcport N"; the batch file
-  starts bridge.ts on the Linux side, which holds GRT's IPC connection open and relays it to a fixed
-  local port for the capture tool. setup.sh writes capture.bat with this machine's paths.
+  Gordon's Legacy capture plugin. GRT starts the plugin at startup with its listening address:
+  "ipcport N" under Wine, "ipcfile /tmp/…ipc" (a Unix domain socket) on the Linux build. setup.sh
+  writes the launcher with this machine's paths — a batch file that starts bridge.ts on the Linux
+  side with "start /unix" under Wine, a shell script that runs it directly on Linux. The bridge holds
+  GRT's IPC connection open and relays it to the capture tool.
   -->
   <plugin
     name           = "Gordon's Legacy capture"
@@ -12,7 +14,7 @@
     provider       = "Gordon's Legacy"
     description    = "Relays GRT's plugin IPC so that Gordon's Legacy can capture reference results."
     launch-windows = "capture.bat"
-    launch-linux   = "capture.bat"
+    launch-linux   = "capture.sh"
     launch-type    = "permanent"
     launch-args    = ""
     start-timeout  = "10.0"

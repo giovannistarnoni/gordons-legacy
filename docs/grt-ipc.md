@@ -2,18 +2,25 @@
 
 GRT exposes a local socket to its plugins. Gordon's Legacy uses it to capture GRT's simulation results
 as reference data (tool: [`tools/grt-capture/`](../tools/grt-capture/)). Observed 2026-10-13 on GRT
-`2021.2030-NIGHTLY` under Wine 10. The protocol knowledge comes from the MIT-licensed
+`2021.2030-NIGHTLY` under Wine 10; the 32-bit Linux build `2021.2040-NIGHTLY` confirmed the same
+protocol natively on 2026-12-30. The protocol knowledge comes from the MIT-licensed
 [GRT-Reloading-Toolkit](https://github.com/FREESHOTER/GRT-Reloading-Toolkit) (`GrtPluginKit/Ipc/GrtClient.cs`)
 and was confirmed live.
 
 ## Connection
 
 - A plugin is a folder in GRT's `plugins/` with a `com.grt.plugin.xml` manifest naming its executable
-  (`launch-windows`). With `launch-type="permanent"`, GRT starts it at startup.
-- GRT launches the executable with `--ipcport N` and listens on `127.0.0.1:N` only until the plugin
+  (`launch-windows` under Wine, `launch-linux` on the Linux build). With `launch-type="permanent"`,
+  GRT starts it at startup.
+- GRT launches the executable with the listening address and listens there only until the plugin
   connects, within the manifest's `start-timeout` (seconds). A client that connects later is refused.
+  - Under Wine: `--ipcport N` and a listener on `127.0.0.1:N`.
+  - Natively on Linux: `--ipcfile "/tmp/GordonsReloadingTool.<hash>.ipc"` — a path to a Unix domain
+    socket, passed quoted and fused into a single argument — and GRT listens on that socket instead.
+  - `Load_File` takes a plain filesystem path under the Linux build, not a Wine drive path (`Z:\…`).
 - Under Wine, the plugin can be a batch file that starts a Linux program with `start /unix <program>`;
-  Wine sockets are host sockets, so the Linux program connects directly.
+  Wine sockets are host sockets, so the Linux program connects directly. Natively, a shell script runs
+  the bridge directly.
 - Messages in both directions are compact JSON objects, concatenated without separators. Split them by
   matching braces outside strings.
 - GRT first sends `{"Event_Attached":{"windowhandle":…,"LanguageCode":"en",…}}`.

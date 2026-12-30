@@ -1,5 +1,6 @@
 /**
- * Started by GRT as a plugin (through capture.bat) with `--ipcport N`. GRT only accepts the connection
+ * Started by GRT as a plugin (through capture.bat or capture.sh) with `--ipcport N` under Wine or
+ * `--ipcfile <path>` on the Linux build. GRT only accepts the connection
  * for a few seconds after launching a plugin, so this connects at once and then relays bytes between GRT
  * and one client on a fixed local port, where the capture tool connects whenever it is ready.
  *
@@ -16,15 +17,19 @@ function log(message: string): void {
 }
 
 function main(): void {
-  const portIndex = process.argv.indexOf('--ipcport');
-  const grtPort = Number(process.argv[portIndex + 1]);
-  if (portIndex < 0 || !Number.isInteger(grtPort)) {
-    log(`no --ipcport in ${process.argv.slice(2).join(' ')}`);
+  // Under Windows GRT passes a TCP port ("--ipcport N"); under Linux, a path to a Unix
+  // domain socket ("--ipcfile /tmp/....ipc"), quoted and possibly fused into one argument.
+  const match = /--ipc(?:port|file)[= ]+"?([^"\s]+)"?/.exec(process.argv.slice(2).join(' '));
+  const address = match?.[1];
+  if (!address) {
+    log(`no --ipcport/--ipcfile in ${process.argv.slice(2).join(' ')}`);
     process.exit(1);
   }
 
   let client: net.Socket | undefined;
-  const grt = net.connect(grtPort, '127.0.0.1', () => log(`connected to GRT on port ${grtPort}`));
+  const grt = /^\d+$/.test(address)
+    ? net.connect(Number(address), '127.0.0.1', () => log(`connected to GRT on port ${address}`))
+    : net.connect({ path: address }, () => log(`connected to GRT on socket ${address}`));
   grt.on('data', (data) => client?.write(data));
   grt.on('close', () => {
     log('GRT closed the connection');
