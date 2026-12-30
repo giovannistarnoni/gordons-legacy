@@ -5,10 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { biVerifiedFitted, allPowderFits, powderFitFor } from '../src/state/powder-fits.ts';
 
 /**
- * The BallisticaInterna powder fits the app bundles (state/powder-fits.ts, data/powder-fits.json):
- * which loads take a fit, by maker and product or alias, and the fitted BI Verified engine that
- * applies them. The fit values themselves are ported by tools/data/build-powder-fits.ts and stay
- * verbatim from upstream — what is checked here is the lookup, the shape, and that the engine applies.
+ * The powder fits the app bundles (state/powder-fits.ts, data/powder-fits.json): which loads take a
+ * fit, by maker and product or alias, and the fitted BI Verified engine that applies them. Two
+ * provenances — BallisticaInterna's shipped fits and the fits made from the pressure study's published
+ * conditions. The fit values themselves are ported by tools/data/build-powder-fits.ts and stay verbatim
+ * from the fit file each record names — what is checked here is the lookup, the shape, the provenance,
+ * and that the engine applies.
  */
 
 const load: Load = (() => {
@@ -39,7 +41,6 @@ describe('the powder fit lookup', () => {
     // F-REX Purple and BP 106 Light Rifle are the uncovered corpus powders: no fit yet.
     expect(powderFitFor('Fiocchi', 'F-REX Purple')).toBeUndefined();
     expect(powderFitFor('B&P', 'BP 106 Light Rifle')).toBeUndefined();
-    expect(powderFitFor('Winchester', '748')).toBeUndefined();
     // The maker must match too: a Norma load is not a Lovex powder.
     expect(powderFitFor('Norma', 'S070')).toBeUndefined();
     expect(powderFitFor('Vihtavuori', 'N110')).toBeDefined();
@@ -47,8 +48,8 @@ describe('the powder fit lookup', () => {
 });
 
 describe('the bundled fits', () => {
-  it('holds the 11 corpus powders BI had fitted', () => {
-    expect(allPowderFits()).toHaveLength(11);
+  it('holds the 11 corpus powders BI had fitted and the one the study fitted', () => {
+    expect(allPowderFits()).toHaveLength(12);
   });
 
   it('carries the fit constants and a sane shape for every record', () => {
@@ -62,9 +63,22 @@ describe('the bundled fits', () => {
       expect(fit.z2).toBeGreaterThan(fit.z1);
       expect(fit.bulkDensity).toBeGreaterThan(0);
       expect(fit.Ba).toBeGreaterThan(0);
-      expect(fit.source).toMatch(/^powders-/);
+      expect(fit.source.length).toBeGreaterThan(0);
       expect(fit.loadsFit).toBeGreaterThan(0);
     }
+  });
+
+  it('names the study fit\'s provenance', () => {
+    const fit = powderFitFor('Winchester', '748');
+    expect(fit).toBeDefined();
+    expect(fit?.set).toBe('hodgdon-annual-manual-2025+hodgdon-m1-garand');
+    expect(fit?.source).toBe('tools/data/fit-powders/winchester-748-fit.json');
+    expect(fit?.fitStatus).toContain("the study's published conditions");
+    // Fold 2 of the ten calibers held out; the bulk density is the load's own powder record's (971).
+    expect(fit?.loadsFit).toBe(55);
+    expect(fit?.loadsCheck).toBe(26);
+    expect(fit?.bulkDensity).toBe(971);
+    expect(fit?.handgunShare).toBe(0);
   });
 });
 
@@ -86,6 +100,15 @@ describe('the fitted BI Verified engine', () => {
     // The same load through the bare engine is the bare engine's own result: the fit changed nothing else.
     expect(biVerified.simulate(norma)).toEqual(bare);
     expect(simulateBi(norma)).toEqual(bare);
+  });
+
+  it('applies the study-fitted Winchester 748 too', () => {
+    const win748 = { ...load, propellant: { ...load.propellant, maker: 'Winchester', product: '748' } };
+    const bare = biVerified.simulate(win748);
+    const fitted = biVerifiedFitted.simulate(win748);
+    if (!bare.ok || !fitted.ok) throw new Error('both simulate');
+    expect(fitted.simulation.muzzleVelocity).not.toBeCloseTo(bare.simulation.muzzleVelocity, 0);
+    expect(biVerified.simulate(win748)).toEqual(bare);
   });
 
   it('leaves a powder without a fit to the load\'s own parameters', () => {

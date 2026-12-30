@@ -1,5 +1,5 @@
 {
-  "note": "BallisticaInterna's shipped powder fits (upstream data/fits-shipped.json, docs/MODEL.md), ported for the BI Verified engine: when the engine is BI Verified and a load's powder matches a record by maker and product (or alias), the engine simulates with these burn values instead of the load's own GRT powder parameters. GRT Traditional keeps the load's parameters — the fits were validated on BI's solver. Values verbatim from the fit file named in each record's source; made by tools/data/build-powder-fits.ts.",
+  "note": "The powder fits the BI Verified engine applies: when the engine is BI Verified and a load's powder matches a record by maker and product (or alias), the engine simulates with these burn values instead of the load's own GRT powder parameters. GRT Traditional keeps the load's parameters — the fits were validated on BI's solver. Two provenances, named by each record's source: BallisticaInterna's shipped fits (upstream data/fits-shipped.json, docs/MODEL.md) and the fits made from the pressure study's published conditions (tools/data/fit-powders.ts). Values verbatim from the fit file named; made by tools/data/build-powder-fits.ts.",
   "fits": [
     {
       "maker": "Lovex",
@@ -226,6 +226,26 @@
       "scoreCheck": 3.2606327749269934,
       "loadsFit": 332,
       "loadsCheck": 238
+    },
+    {
+      "maker": "Winchester",
+      "product": "748",
+      "set": "hodgdon-annual-manual-2025+hodgdon-m1-garand",
+      "source": "tools/data/fit-powders/winchester-748-fit.json",
+      "fitStatus": "fitted: the study's published conditions (peak pressure and velocity), fold 2 held out",
+      "sources": "grt-pressure-study; ballisticainterna-fit",
+      "Ba": 0.4641318158098868,
+      "a0": 5,
+      "z1": 0.9500000000000001,
+      "z2": 0.9622991084221828,
+      "Qex": 3829206.9787651445,
+      "kappa": 1.23,
+      "materialDensity": 1600,
+      "bulkDensity": 971,
+      "handgunShare": 0,
+      "scoreCheck": 11.072051939395994,
+      "loadsFit": 55,
+      "loadsCheck": 26
     }
   ]
 }

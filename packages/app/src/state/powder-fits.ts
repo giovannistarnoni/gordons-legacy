@@ -3,8 +3,10 @@ import { biVerified, simulateBi } from '@gordons-legacy/engine';
 import fits from '../data/powder-fits.json' with { type: 'json' };
 
 /**
- * The BallisticaInterna powder fits the app bundles (`data/powder-fits.json`, made by
- * `tools/data/build-powder-fits.ts`) and the BI Verified engine that applies them.
+ * The powder fits the app bundles (`data/powder-fits.json`, made by `tools/data/build-powder-fits.ts`)
+ * and the BI Verified engine that applies them. Two provenances, named by each record's `source`:
+ * BallisticaInterna's shipped fits (the reference's `data/fits-shipped.json`) and the fits made from
+ * the pressure study's published conditions (`tools/data/fit-powders.ts`, its `tools/data/fit-powders/`).
  *
  * A load matches a fit on its powder's maker and product (or alias), exactly: GRT's names are canonical
  * in the loads, and the table is small enough to audit. The fit replaces the burn values the BI solver
@@ -21,13 +23,13 @@ export interface PowderFitRecord extends PowderModelFit {
   product: string;
   /** The name BI fits the powder under, when it differs (Lovex's `-02` suffix is GRT's). */
   aliases?: string[];
-  /** The measured set the fit came from, upstream. */
+  /** The measured set the fit came from: upstream's set name, or the study's condition sources. */
   set: string;
-  /** The fit file the values were copied from, upstream. */
+  /** The fit file the values were copied from: upstream's fits JSON, or the study fit's JSON. */
   source: string;
-  /** Upstream's `fit_status` note for the powder. */
+  /** The `fit_status` note for the powder: upstream's own, or the study fit's summary. */
   fitStatus: string;
-  /** Upstream's sources for the powder's row. */
+  /** The sources behind the powder's row. */
   sources: string;
   handgunShare: number;
   scoreCheck: number;

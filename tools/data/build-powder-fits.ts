@@ -1,26 +1,32 @@
 /**
- * Builds packages/app/src/data/powder-fits.json, the BallisticaInterna powder fits the app's BI Verified
- * engine applies, from the upstream reference's shipped fits: `data/fits-shipped.json` (the values, per
- * measured set and powder) joined with `data/powders.csv` (the `fit_status` note and the sources). Run
- * with an official Node 24:
+ * Builds packages/app/src/data/powder-fits.json, the powder fits the app's BI Verified engine applies,
+ * from two sources:
+ *
+ * - the BallisticaInterna reference's shipped fits: `data/fits-shipped.json` (the values, per measured
+ *   set and powder) joined with `data/powders.csv` (the `fit_status` note and the sources). Only the
+ *   corpus's covered powders are ported — the ones a load in Giovanni's corpus actually carries (the
+ *   rest of BI's 46 have no load to apply to). The PORT table below names each: the product name the
+ *   corpus loads carry (GRT's naming, e.g. Lovex's `-02` suffix) against the key BI fits under. A load
+ *   matches on `product` or on any `alias`, both exact after the maker.
+ * - the fits made from the pressure study's published conditions: the JSON files
+ *   `tools/data/fit-powders.ts` writes into `tools/data/fit-powders/` — one per powder, each carrying
+ *   the fitted values, the provenance (the sets the conditions come from) and the check statistics.
+ *
+ * Run with an official Node 24:
  *
  *     node tools/data/build-powder-fits.ts [reference data folder]
  *
  * The reference data folder defaults to the workspace's read-only clone
  * (`../../upstream/ballistica-interna/data`, the workspace root beside this repository).
  *
- * Only the corpus's covered powders are ported — the ones a load in Giovanni's corpus actually carries
- * (the rest of BI's 46 have no load to apply to). The table below names each: the product name the
- * corpus loads carry (GRT's naming, e.g. Lovex's `-02` suffix) against the key BI fits under. A load
- * matches on `product` or on any `alias`, both exact after the maker.
- *
- * The values are copied verbatim from the fit file; the port changes no number (docs/MODEL.md upstream:
- * a fit must follow from the data it ships with, and the fit file is that data).
+ * The values are copied verbatim from the fit file each record names; the port changes no number
+ * (docs/MODEL.md upstream: a fit must follow from the data it ships with, and the fit file is that data).
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const REFERENCE = join(import.meta.dirname, '../../../upstream/ballistica-interna/data');
+const STUDY_FOLDER = join(import.meta.dirname, 'fit-powders');
 const OUTPUT = join(import.meta.dirname, '../../packages/app/src/data/powder-fits.json');
 
 /** One corpus powder and the shipped fit it takes. */
@@ -46,6 +52,29 @@ const PORT: readonly Port[] = [
   { maker: 'Vihtavuori', product: 'N540', set: 'v-vihtavuori+sax', key: 'N540' },
   { maker: 'Vihtavuori', product: 'N550', set: 'v-vihtavuori+sax', key: 'N550' },
 ];
+
+/** One bundled fit record, as the app's state/powder-fits.ts reads it. */
+interface FitRecord {
+  maker: string;
+  product: string;
+  aliases?: string[];
+  set: string;
+  source: string;
+  fitStatus: string;
+  sources: string;
+  Ba: number;
+  a0: number;
+  z1: number;
+  z2: number;
+  Qex: number;
+  kappa: number;
+  materialDensity: number;
+  bulkDensity: number;
+  handgunShare: number;
+  scoreCheck: number;
+  loadsFit: number;
+  loadsCheck: number;
+}
 
 interface ShippedFit {
   Ba: number;
@@ -82,11 +111,62 @@ function csvRows(path: string): Map<string, { fitStatus: string; sources: string
   return rows;
 }
 
+/** The fit documents tools/data/fit-powders.ts wrote from the study's published conditions. */
+interface StudyFitDocument {
+  powder: { maker: string; product: string };
+  sets: string[];
+  fit: {
+    fold: number;
+    Ba: number;
+    a0: number;
+    z1: number;
+    z2: number;
+    Qex: number;
+    kappa: number;
+    materialDensity: number;
+    bulkDensity: number;
+    scoreCheck: number;
+    handgunShare: number;
+    loadsFit: number;
+    loadsCheck: number;
+  };
+}
+
+function studyFits(): FitRecord[] {
+  return readdirSync(STUDY_FOLDER)
+    .filter((name) => name.endsWith('-fit.json'))
+    .sort()
+    .map((name) => {
+      const document = JSON.parse(readFileSync(join(STUDY_FOLDER, name), 'utf8')) as StudyFitDocument;
+      const { powder, fit } = document;
+      return {
+        maker: powder.maker,
+        product: powder.product,
+        set: document.sets.join('+'),
+        source: `tools/data/fit-powders/${name}`,
+        fitStatus: `fitted: the study's published conditions (peak pressure and velocity), fold ${fit.fold} held out`,
+        sources: 'grt-pressure-study; ballisticainterna-fit',
+        Ba: fit.Ba,
+        a0: fit.a0,
+        z1: fit.z1,
+        z2: fit.z2,
+        Qex: fit.Qex,
+        kappa: fit.kappa,
+        materialDensity: fit.materialDensity,
+        bulkDensity: fit.bulkDensity,
+        handgunShare: fit.handgunShare,
+        scoreCheck: fit.scoreCheck,
+        loadsFit: fit.loadsFit,
+        loadsCheck: fit.loadsCheck,
+      };
+    });
+}
+
 const reference = process.argv[2] ?? REFERENCE;
 const shipped = JSON.parse(readFileSync(join(reference, 'fits-shipped.json'), 'utf8')) as FitsFile;
 const csv = csvRows(join(reference, 'powders.csv'));
 
-const fits = PORT.map(({ maker, product, set, key }) => {
+const ported: FitRecord[] = PORT.map(({ maker, product, set, key }) => {
   const fit = shipped.fits[set]?.[key];
   if (fit === undefined) throw new Error(`${maker} ${product}: no fit ${set}/${key} in fits-shipped.json`);
   if (fit.maker !== maker) throw new Error(`${maker} ${product}: the fit says ${fit.maker}`);
@@ -113,17 +193,20 @@ const fits = PORT.map(({ maker, product, set, key }) => {
     loadsFit: fit.loads_fit,
     loadsCheck: fit.loads_check,
   };
-}).sort((a, b) => a.maker.localeCompare(b.maker) || a.product.localeCompare(b.product));
+});
+
+const fits = [...ported, ...studyFits()].sort((a, b) => a.maker.localeCompare(b.maker) || a.product.localeCompare(b.product));
 
 const document = {
   note:
-    "BallisticaInterna's shipped powder fits (upstream data/fits-shipped.json, docs/MODEL.md), ported for the " +
-    'BI Verified engine: when the engine is BI Verified and a load\'s powder matches a record by maker and ' +
-    'product (or alias), the engine simulates with these burn values instead of the load\'s own GRT powder ' +
-    'parameters. GRT Traditional keeps the load\'s parameters — the fits were validated on BI\'s solver. ' +
-    'Values verbatim from the fit file named in each record\'s source; made by tools/data/build-powder-fits.ts.',
+    "The powder fits the BI Verified engine applies: when the engine is BI Verified and a load's powder matches a record by maker " +
+    'and product (or alias), the engine simulates with these burn values instead of the load\'s own GRT powder parameters. GRT ' +
+    'Traditional keeps the load\'s parameters — the fits were validated on BI\'s solver. Two provenances, named by each record\'s ' +
+    'source: BallisticaInterna\'s shipped fits (upstream data/fits-shipped.json, docs/MODEL.md) and the fits made from the pressure ' +
+    'study\'s published conditions (tools/data/fit-powders.ts). Values verbatim from the fit file named; made by ' +
+    'tools/data/build-powder-fits.ts.',
   fits,
 };
 
 writeFileSync(OUTPUT, `${JSON.stringify(document, null, 2)}\n`);
-console.log(`${fits.length} fits → ${OUTPUT}`);
+console.log(`${fits.length} fits (${ported.length} shipped, ${fits.length - ported.length} from the study) → ${OUTPUT}`);

@@ -94,8 +94,9 @@ src/
   data/                 community-components.json: the CC0 community components bundled for a first
                         offline visit (tools/data/build-community.ts); grt-catalogue.json: GRT's own
                         catalogue, the data repository's grt/ documents as they are
-                        (tools/data/build-grt-catalogue.ts); powder-fits.json: the BallisticaInterna
-                        powder fits the BI Verified engine applies per load
+                        (tools/data/build-grt-catalogue.ts); powder-fits.json: the powder fits the BI
+                        Verified engine applies per load — BallisticaInterna's shipped fits, and the
+                        fits made from the pressure study's published conditions
                         (tools/data/build-powder-fits.ts, state/powder-fits.ts); online, the app takes
                         the components from the data repository through @gordons-legacy/data, keeping
                         a bundled copy the repository delivered nothing of
