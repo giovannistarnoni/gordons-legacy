@@ -105,7 +105,7 @@ export class RecommendationDialog extends LitElement {
 
   private pick(candidate: PowderCandidate): void {
     const entry = this.entries.find((entry) => entry.kind === 'propellant' && entry.value.maker === candidate.maker && entry.value.product === candidate.product);
-    if (entry) this.dispatchEvent(new CustomEvent('pick-powder', { detail: { id: entry.id }, bubbles: true }));
+    if (entry) this.dispatchEvent(new CustomEvent('pick-powder', { detail: { id: entry.id, chargeMass: candidate.maxChargeMass }, bubbles: true }));
     this.close();
   }
 
@@ -123,6 +123,7 @@ export class RecommendationDialog extends LitElement {
         <p class="warning" role="status">${t('recommendation.safety')}</p>
         ${!this.recommendation ? html`<p class="empty-message">${t('recommendation.noInputs')}</p>` : html`
           <p class="note">${t('recommendation.probe', { fill: String(Math.round(this.recommendation.probeFill * 100)) })}</p>
+          <p class="note">${t('recommendation.maxDoseNote')}</p>
           ${this.settings === undefined
             ? html`<p>
                 <button @click=${() => void this.askAi(SERVER_LLM)} ?disabled=${this.busy}>${this.busy ? t('recommendation.asking') : t('recommendation.askServer')}</button>
@@ -137,13 +138,15 @@ export class RecommendationDialog extends LitElement {
           ${powders.length === 0
             ? html`<p class="empty-message">${t('recommendation.noPowders')}</p>`
             : html`<table class="data-table">
-                <thead><tr><th>${t('group.propellant')}</th><th class="number">${t('results.velocity')}</th>
+                <thead><tr><th>${t('group.propellant')}</th><th class="number">${t('recommendation.maxDose')}</th>
+                  <th class="number">${t('results.velocity')}</th>
                   <th class="number">${t('results.peakPressure')}</th><th class="number">${t('recommendation.headroom')}</th>
                   <th class="number">${t('recommendation.burntAtMuzzle')}</th>
                   <th>${t('recommendation.fit')}</th><th>${t('recommendation.inStock')}</th><th></th></tr></thead>
                 <tbody>${powders.map((candidate) => html`<tr>
                   <td>${candidate.maker} ${candidate.product}
                     ${'reason' in candidate && candidate.reason ? html`<br><small>${candidate.reason}</small>` : nothing}</td>
+                  <td class="number">${quantity(candidate.maxChargeMass, 'chargeMass')}</td>
                   <td class="number">${quantity(candidate.velocity, 'velocity')}</td>
                   <td class="number">${quantity(candidate.maxPressure, 'pressure')}</td>
                   <td class="number">${Math.round(candidate.headroom * 100)} %</td>

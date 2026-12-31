@@ -65,7 +65,7 @@ export interface LlmRankedCandidate extends PowderCandidate {
 
 const SYSTEM_PROMPT = [
   'You rank smokeless powders for a handloader, from simulation data computed locally at one probe charge for all candidates.',
-  'Each candidate carries: simulated velocity and peak pressure, pressure headroom (negative means over the cartridge maximum), the fraction of the charge burnt at the muzzle, where burning finished as a fraction of the barrel length (null when not burnt by the muzzle), whether a validated powder fit exists, and whether the powder is in stock.',
+  'Each candidate carries: simulated velocity and peak pressure, pressure headroom (negative means over the cartridge maximum), the fraction of the charge burnt at the muzzle, where burning finished as a fraction of the barrel length (null when not burnt by the muzzle), whether a validated powder fit exists, whether the powder is in stock, and the maximum dose in grams: the largest charge simulated at or under the cartridge standard pressure, capped at 120 % case fill.',
   'Return ONLY a JSON object: {"ranking": [{"id": "<maker>|<product>", "reason": "<one short line>"}]}.',
   'Order from most to least suitable, by these criteria in order. 1) Pressure is a hard gate: never rank a candidate over the cartridge maximum above an in-pressure one. 2) Burnout position, starting from beyond the muzzle (110 % of the barrel) and decreasing: candidates still burning at the muzzle (burnout beyond 100 % of the barrel, just outside it) come first, by decreasing burnt fraction at the muzzle; then candidates burnt by the muzzle, by decreasing burnout position (finishing closest to the muzzle first). Burning out far earlier wastes expansion. 3) Then a validated fit, stock, velocity, and comfortable headroom.',
   'Burn completion is measured at the shared probe charge, so it compares powders for this cartridge and barrel, not final loads. Never invent a candidate, a charge, or a pressure. Never recommend a charge to load: these are starting points to verify against published manufacturer data. Do not include any text outside the JSON.',
@@ -90,6 +90,7 @@ export async function rankWithLlm(
       overMax: candidate.headroom < 0,
       hasFit: candidate.hasFit,
       inStock: candidate.inStock,
+      maxDoseGrams: Math.round(candidate.maxChargeMass * 10000) / 10,
     })),
   };
   let response: Response;

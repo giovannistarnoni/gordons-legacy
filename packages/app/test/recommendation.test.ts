@@ -1,6 +1,7 @@
 import { grtTraditional } from '@gordons-legacy/engine';
 import { describe, expect, it } from 'vitest';
 import { communityComponents } from '../src/state/components.ts';
+import { createLoad } from '../src/state/new-load.ts';
 import { orderByBurnCompletion, recommend } from '../src/state/recommendation.ts';
 import type { StockItem } from '../src/state/inventory.ts';
 
@@ -49,6 +50,8 @@ describe('recommend', () => {
     expect(result.powders.length).toBeGreaterThan(0);
     for (const candidate of result.powders) {
       expect(candidate.chargeMass).toBeGreaterThan(0);
+      expect(candidate.maxChargeMass).toBeGreaterThan(0);
+      expect(candidate.maxChargeMass).toBeLessThanOrEqual(1.2 * caliberEntry.value.typicalCaseCapacity! * candidate.propellant.bulkDensity + 1e-12);
       expect(candidate.velocity).toBeGreaterThan(0);
       expect(candidate.maxPressure).toBeGreaterThan(0);
       expect(candidate.headroom).toBeCloseTo((caliberEntry.value.maxPressure - candidate.maxPressure) / caliberEntry.value.maxPressure, 12);
@@ -58,9 +61,27 @@ describe('recommend', () => {
         expect(candidate.burnoutFractionOfBarrel).toBeGreaterThan(0);
         expect(candidate.burnoutFractionOfBarrel).toBeLessThanOrEqual(1);
       }
+      // The maximum dose simulates at or under the standard pressure, even when the probe is over.
+      const checkValues: Parameters<typeof createLoad>[4] = {
+        maxPressure: caliberEntry.value.maxPressure, sebertFactor: caliberEntry.value.sebertFactor, barrelLength: 0.61,
+        shotStartPressure: projectileEntry.value.shotStartPressure, chargeMass: candidate.maxChargeMass, temperature: 294.15,
+      };
+      if (caliberEntry.value.typicalCaseCapacity !== undefined) checkValues.caseCapacity = caliberEntry.value.typicalCaseCapacity;
+      if (caliberEntry.value.caseDimensions?.caseLength !== undefined) {
+        checkValues.caseLength = caliberEntry.value.caseDimensions.caseLength;
+        checkValues.overallLength = caliberEntry.value.caseDimensions.caseLength + projectileEntry.value.length;
+      }
+      if (caliberEntry.value.rifling?.grooveDiameter !== undefined) checkValues.grooveDiameter = caliberEntry.value.rifling.grooveDiameter;
+      if (caliberEntry.value.rifling?.effectiveBoreArea !== undefined) checkValues.effectiveBoreArea = caliberEntry.value.rifling.effectiveBoreArea;
+      const atMax = createLoad('check', caliberEntry.value, projectileEntry.value, candidate.propellant, checkValues);
+      expect(atMax.ok).toBe(true);
+      if (atMax.ok) {
+        const simulated = grtTraditional.simulate(atMax.value);
+        expect(simulated.ok).toBe(true);
+        if (simulated.ok) expect(simulated.simulation.maxPressure).toBeLessThanOrEqual(caliberEntry.value.maxPressure);
+      }
+      if (candidate.headroom < 0) expect(candidate.maxChargeMass).toBeLessThan(candidate.chargeMass);
     }
-    // Pressure containment: no candidate over the cartridge maximum enters the ranking.
-    expect(result.powders.every((candidate) => candidate.headroom >= 0)).toBe(true);
     // Burnout position from beyond the muzzle decreasing.
     const positions = result.powders.map((candidate) => candidate.burnoutFractionOfBarrel ?? 1 + candidate.burntFractionAtMuzzle);
     expect(positions).toEqual([...positions].sort((a, b) => b - a));

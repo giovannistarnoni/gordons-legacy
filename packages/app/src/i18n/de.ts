@@ -161,6 +161,8 @@ export const de: Messages = {
   'recommendation.noInputs': "Wählen Sie zuerst Patronenhülse, Geschoss und Lauflänge.",
   'recommendation.noPowders': "Kein Pulver konnte simuliert werden.",
   'recommendation.headroom': "Reserve",
+  'recommendation.maxDose': "Maximalladung",
+  'recommendation.maxDoseNote': "Die Maximalladung ist die größte simulierte Ladung auf oder unter dem Standarddruck der Patrone (begrenzt auf 120 % Hülsenfüllung); beim Wählen eines Pulvers wird sie in die neue Ladung übernommen.",
   'recommendation.burntAtMuzzle': "Bei der Mündung verbrannt",
   'recommendation.burnoutAt': "Abbrand bei {share} % der Lauflänge",
   'recommendation.notBurntByMuzzle': "nicht bis zur Mündung abgebrannt",

@@ -161,6 +161,8 @@ export const es: Messages = {
   'recommendation.noInputs': "Elija primero el cartucho, el proyectil y la longitud del cañón.",
   'recommendation.noPowders': "Ninguna pólvora candidata pudo simularse.",
   'recommendation.headroom': "Margen",
+  'recommendation.maxDose': "Dosis máxima",
+  'recommendation.maxDoseNote': "La dosis máxima es la carga mayor simulada en o por debajo de la presión estándar del cartucho (tope: 120 % de llenado); al elegir una pólvora se traslada a la nueva carga.",
   'recommendation.burntAtMuzzle': "Quemado en la boca",
   'recommendation.burnoutAt': "quemado al {share} % del cañón",
   'recommendation.notBurntByMuzzle': "no quemado en la boca",

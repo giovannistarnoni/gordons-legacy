@@ -136,9 +136,11 @@ export class NewLoadDialog extends LitElement {
           .projectileId=${this.selected.projectile}
           .barrelLength=${this.recommendationBarrelLength()}
           .context=${this.context}
-          @pick-powder=${(event: CustomEvent<{ id: string }>) => {
+          @pick-powder=${(event: CustomEvent<{ id: string; chargeMass?: number }>) => {
             this.recommendationOpen = false;
             this.selected = { ...this.selected, propellant: event.detail.id };
+            // Carry the suggestion's maximum dose (within the standard pressure) into the load.
+            if (event.detail.chargeMass !== undefined) this.fill({ chargeMass: event.detail.chargeMass });
             this.go('review');
           }}
           @close=${() => { this.recommendationOpen = false; }}
@@ -382,6 +384,10 @@ export class NewLoadDialog extends LitElement {
       }
     } else if (entry.kind === 'projectile' && this.selected.projectile !== entry.id) {
       this.fill({ shotStartPressure: entry.value.shotStartPressure });
+    } else if (entry.kind === 'propellant' && this.selected.propellant !== entry.id) {
+      // Prefill the maximum dose within the standard pressure, as the suggestion dialog does.
+      const maxChargeMass = this.powderOrderInfo().get(entry.id)?.maxChargeMass;
+      if (maxChargeMass !== undefined) this.fill({ chargeMass: maxChargeMass });
     }
     this.selected = { ...this.selected, [entry.kind]: entry.id };
     this.go(entry.kind === 'caliber' ? 'projectile' : entry.kind === 'projectile' ? 'propellant' : 'review');
@@ -429,7 +435,8 @@ export class NewLoadDialog extends LitElement {
       if (entry) info.set(entry.id, {
         burntFractionAtMuzzle: candidate.burntFractionAtMuzzle,
         burnoutFractionOfBarrel: candidate.burnoutFractionOfBarrel,
-        overMax: candidate.headroom < 0,
+        overMax: false,
+        maxChargeMass: candidate.maxChargeMass,
       });
     }
     this.powderOrderCache = { key, info };

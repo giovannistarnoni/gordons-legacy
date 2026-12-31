@@ -7,7 +7,7 @@ const settings: LlmSettings = { endpoint: 'https://example.test/v1/', model: 'te
 function candidate(maker: string, product: string): PowderCandidate {
   return {
     maker, product, propellant: { maker, product } as PowderCandidate['propellant'],
-    chargeMass: 0.003, velocity: 800, maxPressure: 3e8, headroom: 0.2,
+    chargeMass: 0.003, maxChargeMass: 0.0035, velocity: 800, maxPressure: 3e8, headroom: 0.2,
     burntFractionAtMuzzle: 0.99, burnoutFractionOfBarrel: 0.95, hasFit: true, inStock: true, score: 90,
   };
 }

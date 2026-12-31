@@ -160,6 +160,8 @@ export const en = {
   'recommendation.noInputs': "Choose a cartridge, a projectile and a barrel length first.",
   'recommendation.noPowders': "No candidate powder could be simulated.",
   'recommendation.headroom': "Headroom",
+  'recommendation.maxDose': "Max dose",
+  'recommendation.maxDoseNote': "The maximum dose is the largest charge simulated at or under the cartridge's standard pressure (capped at 120 % case fill); picking a powder carries it into the new load.",
   'recommendation.burntAtMuzzle': "Burnt at muzzle",
   'recommendation.burnoutAt': "burnout at {share} % of barrel",
   'recommendation.notBurntByMuzzle': "not burnt by muzzle",

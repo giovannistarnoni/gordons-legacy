@@ -161,6 +161,8 @@ export const it: Messages = {
   'recommendation.noInputs': "Scegliete prima cartuccia, palla e lunghezza del canale.",
   'recommendation.noPowders': "Nessuna polvere candidata è potuta essere simulata.",
   'recommendation.headroom': "Margine",
+  'recommendation.maxDose': "Dose massima",
+  'recommendation.maxDoseNote': "La dose massima è la carica più grande simulata entro la pressione standard del calibro (limite: riempimento del 120 %); scegliendo una polvere viene riportata nella nuova ricarica.",
   'recommendation.burntAtMuzzle': "Bruciato alla volata",
   'recommendation.burnoutAt': "bruciamento al {share} % della canna",
   'recommendation.notBurntByMuzzle': "non bruciato alla volata",

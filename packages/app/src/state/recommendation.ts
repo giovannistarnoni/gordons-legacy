@@ -1,4 +1,4 @@
-import type { Engine } from '@gordons-legacy/engine';
+import type { Engine, Simulation } from '@gordons-legacy/engine';
 import type { CaliberDefinition, Propellant, Projectile } from '@gordons-legacy/formats';
 import { createLoad, type NewLoadValues } from './new-load.ts';
 import { powderFitFor } from './powder-fits.ts';
@@ -10,19 +10,24 @@ import { primerTypeFor } from './primer-types.ts';
  *
  * Every candidate powder is simulated at a probe charge — 110 % of the case volume filled by bulk
  * density — with the engine the user selected, and scored on what the simulation and the shelf can
- * say: pressure inside the cartridge maximum (over it, excluded outright), burn completion just
- * before the muzzle at that probe charge, a validated powder fit, and stock enough for a hundred
- * rounds — and the candidates are ordered by burnout position from beyond the muzzle (110 % of
- * the barrel) decreasing, inside that gate. The
- * ranking is the fallback when no AI service is configured or answers, and the numbers
- * an AI service is given to order: it never sees a charge it could invent, and the draft it leads
- * to still carries the probe charge as a starting point, not a recommendation to load. Burn
- * completion belongs to powder, charge and barrel together, so the probe charge makes it a
- * comparison between powders for this cartridge, not a promise about a final load.
+ * say: burn completion just before the muzzle at that probe charge, a validated powder fit, and
+ * stock enough for a hundred rounds — and the candidates are ordered by burnout position from
+ * beyond the muzzle (110 % of the barrel) decreasing. For each candidate the largest charge
+ * simulated at or under the cartridge's standard pressure is then found by bisection (capped at
+ * the model's 120 % case fill) and carried as its maximum dose: picking a powder reports that
+ * dose into the new load, as a starting point to check against published data, never as a
+ * recommendation to load. The ranking is the fallback when no AI service is configured or
+ * answers, and the numbers an AI service is given to order: it never sees a charge it could
+ * invent. Burn completion belongs to powder, charge and barrel together, so the probe charge
+ * makes it a comparison between powders for this cartridge, not a promise about a final load.
  */
 
 /** Probe charge fill: 110 % of the case volume, by the powder's bulk density — overfilled, so part of the charge can still be burning outside the barrel. */
 const PROBE_FILL = 1.1;
+/** The engine's case-fill limit: more than 120 % is a compressed charge outside the model, so a maximum dose never goes above it. */
+const MAXIMUM_CASE_FILL = 1.2;
+/** Bisection stops when the bracket is this narrow, relative to the in-pressure end. */
+const DOSE_TOLERANCE = 0.002;
 /** Stock counts as available when it covers this many rounds at the probe charge. */
 const ROUNDS_FOR_STOCK = 100;
 
@@ -34,6 +39,8 @@ export interface PowderCandidate {
   propellant: Propellant;
   /** The probe charge simulated, kg. */
   chargeMass: number;
+  /** Largest charge simulated at or under the cartridge's standard pressure, kg, capped at 120 % case fill. */
+  maxChargeMass: number;
   /** Simulated muzzle velocity at the probe charge, m/s. */
   velocity: number;
   /** Simulated peak pressure at the probe charge, Pa. */
@@ -103,6 +110,56 @@ function probeValues(caliber: CaliberDefinition, projectile: Projectile, barrelL
   return values;
 }
 
+/** Simulates one charge mass for a candidate; undefined when the load cannot be built or simulated. */
+function simulateCharge(
+  caliber: CaliberDefinition, projectile: Projectile, propellant: Propellant, barrelLength: number, engine: Engine, chargeMass: number,
+): Simulation | undefined {
+  const result = createLoad('recommendation', caliber, projectile, propellant, probeValues(caliber, projectile, barrelLength, chargeMass));
+  if (!result.ok) return undefined;
+  const simulated = engine.simulate(result.value);
+  return simulated.ok ? simulated.simulation : undefined;
+}
+
+/**
+ * The maximum dose: the largest charge mass whose simulated peak stays at or under the
+ * cartridge's standard pressure, found by bisection on the charge. The probe charge brackets
+ * one end; the other is the 120 % case-fill cap when the probe is in pressure, or a halved
+ * probe when it is over. Pressure rises with the charge, so the in-pressure end of the final
+ * bracket is the dose. Undefined when no positive charge simulates within the standard.
+ */
+function maxChargeWithinPressure(
+  caliber: CaliberDefinition, projectile: Projectile, propellant: Propellant, barrelLength: number, engine: Engine,
+  probeChargeMass: number, probePressure: number,
+): number | undefined {
+  const capacity = caliber.typicalCaseCapacity;
+  if (capacity === undefined || !(capacity > 0) || !(propellant.bulkDensity > 0)) return undefined;
+  const withinStandard = (chargeMass: number): boolean => {
+    const simulation = simulateCharge(caliber, projectile, propellant, barrelLength, engine, chargeMass);
+    return simulation !== undefined && simulation.maxPressure <= caliber.maxPressure;
+  };
+  let low: number;
+  let high: number;
+  if (probePressure <= caliber.maxPressure) {
+    low = probeChargeMass;
+    high = MAXIMUM_CASE_FILL * capacity * propellant.bulkDensity;
+    if (high <= low) return low;
+    if (withinStandard(high)) return high;
+  } else {
+    high = probeChargeMass;
+    low = probeChargeMass / 2;
+    while (low > probeChargeMass * 0.001 && !withinStandard(low)) {
+      high = low;
+      low /= 2;
+    }
+    if (!withinStandard(low)) return undefined;
+  }
+  while (high - low > DOSE_TOLERANCE * low) {
+    const middle = (low + high) / 2;
+    if (withinStandard(middle)) low = middle; else high = middle;
+  }
+  return low;
+}
+
 /** Whether a stock item is this powder: by recorded model first, then by maker and product in its name. */
 function stockForPowder(propellant: Propellant, stock: readonly StockItem[]): StockItem | undefined {
   const byModel = stock.find((item) => item.kind === 'powder' && item.powderModel?.maker === propellant.maker && item.powderModel.product === propellant.product);
@@ -143,6 +200,8 @@ export interface PowderOrderInfo {
   burnoutFractionOfBarrel: number | undefined;
   /** Whether the simulated peak pressure is over the cartridge maximum. */
   overMax: boolean;
+  /** Largest charge simulated within the standard pressure, kg, when the dose search found one. */
+  maxChargeMass?: number;
 }
 
 /**
@@ -182,34 +241,35 @@ export function recommend(request: RecommendationRequest): Recommendation {
   for (const propellant of powders) {
     const chargeMass = probeChargeMass(caliber, propellant);
     if (chargeMass === undefined || !(barrelLength > 0)) continue;
-    const result = createLoad('recommendation', caliber, projectile, propellant, probeValues(caliber, projectile, barrelLength, chargeMass));
-    if (!result.ok) continue;
-    const simulated = engine.simulate(result.value);
-    if (!simulated.ok) continue;
+    const simulation = simulateCharge(caliber, projectile, propellant, barrelLength, engine, chargeMass);
+    if (simulation === undefined) continue;
+    // The dose is the maximum within the standard pressure; a powder with no such dose
+    // (not even a halved probe) never enters the ranking, whatever the probe showed.
+    const maxChargeMass = maxChargeWithinPressure(caliber, projectile, propellant, barrelLength, engine, chargeMass, simulation.maxPressure);
+    if (maxChargeMass === undefined) continue;
     const item = stockForPowder(propellant, stock);
     const candidate = {
       maker: propellant.maker,
       product: propellant.product,
       propellant,
       chargeMass,
-      velocity: simulated.simulation.muzzleVelocity,
-      maxPressure: simulated.simulation.maxPressure,
-      headroom: (caliber.maxPressure - simulated.simulation.maxPressure) / caliber.maxPressure,
-      burntFractionAtMuzzle: simulated.simulation.burntFractionAtMuzzle,
-      burnoutFractionOfBarrel: simulated.simulation.burnout === undefined ? undefined : simulated.simulation.burnout.travel / barrelLength,
+      maxChargeMass,
+      velocity: simulation.muzzleVelocity,
+      maxPressure: simulation.maxPressure,
+      headroom: (caliber.maxPressure - simulation.maxPressure) / caliber.maxPressure,
+      burntFractionAtMuzzle: simulation.burntFractionAtMuzzle,
+      burnoutFractionOfBarrel: simulation.burnout === undefined ? undefined : simulation.burnout.travel / barrelLength,
       hasFit: powderFitFor(propellant.maker, propellant.product) !== undefined,
-      inStock: item !== undefined && item.quantity >= ROUNDS_FOR_STOCK * chargeMass,
+      inStock: item !== undefined && item.quantity >= ROUNDS_FOR_STOCK * maxChargeMass,
     };
-    // Pressure containment is hard: a candidate over the cartridge maximum at the probe charge
-    // never enters the ranking — the bar stay within the caliber's specifications.
-    if (candidate.headroom < 0) continue;
     candidates.push({ ...candidate, score: scoreCandidate(candidate) });
   }
   // Burnout position from beyond the muzzle (110 % of the barrel) decreasing.
   const ordered = orderByBurnCompletion(candidates, (candidate) => ({
     burntFractionAtMuzzle: candidate.burntFractionAtMuzzle,
     burnoutFractionOfBarrel: candidate.burnoutFractionOfBarrel,
-    overMax: candidate.headroom < 0,
+    overMax: false,
+    maxChargeMass: candidate.maxChargeMass,
   }));
   const primerType = primerTypeFor(caliber.name);
   const primers = stock

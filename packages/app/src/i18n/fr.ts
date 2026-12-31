@@ -161,6 +161,8 @@ export const fr: Messages = {
   'recommendation.noInputs': "Choisissez d’abord cartouche, projectile et longueur de canon.",
   'recommendation.noPowders': "Aucune poudre candidate n’a pu être simulée.",
   'recommendation.headroom': "Marge",
+  'recommendation.maxDose': "Dose maximale",
+  'recommendation.maxDoseNote': "La dose maximale est la plus grande charge simulée à ou sous la pression standard de la cartouche (plafonnée à 120 % de remplissage) ; choisir une poudre la reporte dans le nouveau chargement.",
   'recommendation.burntAtMuzzle': "Brûlé à la bouche",
   'recommendation.burnoutAt': "fin de combustion à {share} % du canon",
   'recommendation.notBurntByMuzzle': "pas brûlé à la bouche",
