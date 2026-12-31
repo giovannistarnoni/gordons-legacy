@@ -1,4 +1,4 @@
-import type { PowderCandidate, Recommendation } from './recommendation.ts';
+import { orderByVelocity, type PowderCandidate, type Recommendation } from './recommendation.ts';
 
 /**
  * The optional AI service that orders powder candidates. It is an OpenAI-compatible chat endpoint,
@@ -67,7 +67,7 @@ const SYSTEM_PROMPT = [
   'You rank smokeless powders for a handloader, from simulation data computed locally at one probe charge for all candidates.',
   'Each candidate carries: simulated velocity and peak pressure, pressure headroom (negative means over the cartridge maximum), the fraction of the charge burnt at the muzzle, where burning finished as a fraction of the barrel length (null when not burnt by the muzzle), whether a validated powder fit exists, and whether the powder is in stock.',
   'Return ONLY a JSON object: {"ranking": [{"id": "<maker>|<product>", "reason": "<one short line>"}]}.',
-  'Order from most to least suitable, by these criteria in order. 1) Pressure is a hard gate: never rank a candidate over the cartridge maximum above an in-pressure one. 2) Burn completion: prefer charge burnt (nearly) fully just before the muzzle — burnt fraction near 1 with burnout in the last part of the barrel. Burning out far earlier wastes expansion; charge still burning at the muzzle is too slow for this charge and barrel. 3) Prefer a validated fit and stock. 4) Then velocity and comfortable headroom.',
+  'Order from most to least suitable, by these criteria in order. 1) Pressure is a hard gate: never rank a candidate over the cartridge maximum above an in-pressure one. 2) Decreasing simulated velocity: among in-pressure candidates, highest velocity first. 3) Then burn completion: prefer charge burnt (nearly) fully just before the muzzle — burnt fraction near 1 with burnout in the last part of the barrel. Burning out far earlier wastes expansion; charge still burning at the muzzle is too slow for this charge and barrel. 4) Then a validated fit, stock, and comfortable headroom.',
   'Burn completion is measured at the shared probe charge, so it compares powders for this cartridge and barrel, not final loads. Never invent a candidate, a charge, or a pressure. Never recommend a charge to load: these are starting points to verify against published manufacturer data. Do not include any text outside the JSON.',
 ].join(' ');
 
@@ -145,7 +145,7 @@ export async function rankWithLlm(
   if (ranked.length === 0) return undefined;
   // Candidates the service omitted keep their local order after the ones it ranked.
   const combined = [...ranked, ...recommendation.powders.filter((candidate) => !seen.has(id(candidate)))];
-  // The pressure gate is not negotiable, even if the service ignored it: in-pressure candidates
-  // first (in the order given), over-maximum ones after, whatever the service returned.
-  return [...combined.filter((candidate) => candidate.headroom >= 0), ...combined.filter((candidate) => candidate.headroom < 0)];
+  // The final order is decreasing velocity inside the pressure gate, whatever the service
+  // returned; ties keep the order given (the service's, then local).
+  return orderByVelocity(combined, (candidate) => ({ velocity: candidate.velocity, overMax: candidate.headroom < 0 }));
 }

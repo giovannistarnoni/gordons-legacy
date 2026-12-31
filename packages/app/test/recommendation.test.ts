@@ -1,7 +1,7 @@
 import { grtTraditional } from '@gordons-legacy/engine';
 import { describe, expect, it } from 'vitest';
 import { communityComponents } from '../src/state/components.ts';
-import { orderByCompatibilityScore, recommend } from '../src/state/recommendation.ts';
+import { orderByVelocity, recommend } from '../src/state/recommendation.ts';
 import type { StockItem } from '../src/state/inventory.ts';
 
 const entries = communityComponents();
@@ -14,13 +14,18 @@ function stockItem(partial: Partial<StockItem> & Pick<StockItem, 'kind' | 'name'
   return { id: partial.name, updatedAt: '2026-12-31T00:00:00Z', ...partial };
 }
 
-describe('orderByCompatibilityScore', () => {
-  it('puts highest scores first, unscored items last, and keeps ties in order', () => {
-    const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
-    const scores = new Map([['a', 60], ['b', 90], ['c', 60]]);
-    expect(orderByCompatibilityScore(items, (item) => scores.get(item.id)).map((item) => item.id))
-      .toEqual(['b', 'a', 'c', 'd']);
-    expect(items.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd']);
+describe('orderByVelocity', () => {
+  it('puts fastest in-pressure items first, over-maximum ones after, unscored last, ties in order', () => {
+    const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }];
+    const info = new Map([
+      ['a', { velocity: 800, overMax: false }],
+      ['b', { velocity: 900, overMax: true }],
+      ['c', { velocity: 800, overMax: false }],
+      ['e', { velocity: 850, overMax: false }],
+    ]);
+    expect(orderByVelocity(items, (item) => info.get(item.id)).map((item) => item.id))
+      .toEqual(['e', 'a', 'c', 'b', 'd']);
+    expect(items.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 });
 
@@ -61,8 +66,15 @@ describe('recommend', () => {
       expect(Math.max(...overMax.map((candidate) => candidate.score)))
         .toBeLessThan(Math.min(...inPressure.map((candidate) => candidate.score)));
     }
-    const scores = result.powders.map((candidate) => candidate.score);
-    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+    // Decreasing velocity, in-pressure candidates first and over-maximum ones after.
+    const firstOverMax = result.powders.findIndex((candidate) => candidate.headroom < 0);
+    if (firstOverMax >= 0) {
+      expect(result.powders.slice(firstOverMax).every((candidate) => candidate.headroom < 0)).toBe(true);
+    }
+    for (const group of [inPressure, overMax]) {
+      const velocities = group.map((candidate) => candidate.velocity);
+      expect(velocities).toEqual([...velocities].sort((a, b) => b - a));
+    }
     const stocked = result.powders.find((candidate) => candidate.maker === first.maker && candidate.product === first.product);
     expect(stocked?.inStock).toBe(true);
   });

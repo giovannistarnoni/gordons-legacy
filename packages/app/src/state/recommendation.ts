@@ -12,7 +12,8 @@ import { primerTypeFor } from './primer-types.ts';
  * density — with the engine the user selected, and scored on what the simulation and the shelf can
  * say: pressure inside the cartridge maximum (a gate, never traded away), burn completion just
  * before the muzzle at that probe charge, a validated powder fit, and stock enough for a hundred
- * rounds. The ranking is the fallback when no AI service is configured or answers, and the numbers
+ * rounds — and the candidates are ordered by decreasing simulated velocity inside that gate. The
+ * ranking is the fallback when no AI service is configured or answers, and the numbers
  * an AI service is given to order: it never sees a charge it could invent, and the draft it leads
  * to still carries the probe charge as a starting point, not a recommendation to load. Burn
  * completion belongs to powder, charge and barrel together, so the probe charge makes it a
@@ -133,14 +134,26 @@ function scoreCandidate(candidate: Omit<PowderCandidate, 'score'>): number {
   return score;
 }
 
+/** The ordering facts for one powder: simulated velocity at the probe charge and the pressure gate. */
+export interface PowderOrderInfo {
+  /** Simulated muzzle velocity at the probe charge, m/s. */
+  velocity: number;
+  /** Whether the simulated peak pressure is over the cartridge maximum. */
+  overMax: boolean;
+}
+
 /**
- * Items in compatibility order: highest score first, items without a score last, ties in their
- * original order. The powder list uses this so a toggle can reorder without recomputing anything.
+ * Items in decreasing velocity order: in-pressure items first (fastest first), over-maximum items
+ * after, items without a velocity last, ties in their original order. The pressure gate outranks
+ * speed — a faster powder over the maximum never jumps an in-pressure one.
  */
-export function orderByCompatibilityScore<T>(items: readonly T[], scoreFor: (item: T) => number | undefined): T[] {
+export function orderByVelocity<T>(items: readonly T[], infoFor: (item: T) => PowderOrderInfo | undefined): T[] {
   return items
-    .map((item, index) => ({ item, index, score: scoreFor(item) }))
-    .sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity) || a.index - b.index)
+    .map((item, index) => ({ item, index, info: infoFor(item) }))
+    .sort((a, b) =>
+      (Number(b.info?.overMax === false) - Number(a.info?.overMax === false)) ||
+      (b.info?.velocity ?? -Infinity) - (a.info?.velocity ?? -Infinity) ||
+      a.index - b.index)
     .map(({ item }) => item);
 }
 
@@ -171,7 +184,12 @@ export function recommend(request: RecommendationRequest): Recommendation {
     };
     candidates.push({ ...candidate, score: scoreCandidate(candidate) });
   }
-  candidates.sort((a, b) => b.score - a.score || b.burntFractionAtMuzzle - a.burntFractionAtMuzzle || b.velocity - a.velocity);
+  // Decreasing velocity, in-pressure first: the pressure gate outranks speed.
+  candidates.sort((a, b) =>
+    Number(b.headroom >= 0) - Number(a.headroom >= 0) ||
+    b.velocity - a.velocity ||
+    b.burntFractionAtMuzzle - a.burntFractionAtMuzzle ||
+    b.score - a.score);
   const primerType = primerTypeFor(caliber.name);
   const primers = stock
     .filter((item) => item.kind === 'primer')

@@ -6,7 +6,7 @@ import { caliberChoices, calibersFromLoads, compatibleProjectiles, matchingCalib
 import { firearmLabel } from '../state/firearms.ts';
 import { copyLoadInputs, type CloneSource } from '../state/load-copy.ts';
 import { caliberValues, createLoad, NEW_LOAD_FIELDS, type NewLoadValues } from '../state/new-load.ts';
-import { orderByCompatibilityScore, recommend } from '../state/recommendation.ts';
+import { orderByVelocity, recommend, type PowderOrderInfo } from '../state/recommendation.ts';
 import { displayUnit, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
 import './recommendation-dialog.ts';
@@ -78,7 +78,7 @@ export class NewLoadDialog extends LitElement {
   }
 
   /** Compatibility scores for the propellant list, cached per caliber/projectile/barrel. */
-  private compatibilityCache: { key: string; scores: Map<string, number> } | undefined;
+  private powderOrderCache: { key: string; info: Map<string, PowderOrderInfo> } | undefined;
 
   protected override createRenderRoot(): HTMLElement { return this; }
 
@@ -242,10 +242,11 @@ export class NewLoadDialog extends LitElement {
       });
     }
     let found = rows.filter((row) => matches(`${row.name} ${row.detail} ${row.origin}`));
-    // The powder list is always in compatibility order; powders that cannot be simulated stay last.
+    // The powder list is always in decreasing velocity order (in-pressure first); powders that
+    // cannot be simulated stay last.
     if (this.step === 'propellant') {
-      const scores = this.compatibilityScores();
-      found = orderByCompatibilityScore(found, (row) => scores.get(row.id));
+      const info = this.powderOrderInfo();
+      found = orderByVelocity(found, (row) => info.get(row.id));
     }
     return html`
       ${this.summary()}
@@ -405,30 +406,30 @@ export class NewLoadDialog extends LitElement {
   }
 
   /**
-   * Local compatibility scores for the propellant list (fit, stock, pressure headroom at the probe
-   * charge — the same numbers the suggestion dialog ranks by, without asking any AI). Cached per
-   * caliber/projectile/barrel so re-renders and filtering do not resimulate; powders that cannot be
-   * simulated simply have no score and stay last.
+   * Velocity and pressure-gate facts for the propellant list, from the same local probe-charge
+   * simulation the suggestion dialog ranks by, without asking any AI. Cached per
+   * caliber/projectile/barrel so re-renders and filtering do not resimulate; powders that cannot
+   * be simulated simply have no facts and stay last.
    */
-  private compatibilityScores(): Map<string, number> {
+  private powderOrderInfo(): Map<string, PowderOrderInfo> {
     const caliber = this.choices.find((entry) => entry.id === this.recommendationCaliber());
     const projectile = this.choices.find((entry) => entry.id === this.selected.projectile);
     const barrelLength = this.recommendationBarrelLength();
     if (caliber?.kind !== 'caliber' || projectile?.kind !== 'projectile' || barrelLength === undefined) return new Map();
     const key = `${caliber.id}|${projectile.id}|${barrelLength}`;
-    if (this.compatibilityCache?.key === key) return this.compatibilityCache.scores;
+    if (this.powderOrderCache?.key === key) return this.powderOrderCache.info;
     const ranked = recommend({
       caliber: caliber.value, barrelLength, projectile: projectile.value, engine: this.context.engine,
       powders: this.choices.filter((entry) => entry.kind === 'propellant').map((entry) => entry.value),
       stock: this.stock,
     });
-    const scores = new Map<string, number>();
+    const info = new Map<string, PowderOrderInfo>();
     for (const candidate of ranked.powders) {
       const entry = this.choices.find((entry) => entry.kind === 'propellant' && entry.value === candidate.propellant);
-      if (entry) scores.set(entry.id, candidate.score);
+      if (entry) info.set(entry.id, { velocity: candidate.velocity, overMax: candidate.headroom < 0 });
     }
-    this.compatibilityCache = { key, scores };
-    return scores;
+    this.powderOrderCache = { key, info };
+    return info;
   }
 
   /** The barrel length the recommendation simulates with: the gun's, or the value entered so far. */
