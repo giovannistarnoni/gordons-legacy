@@ -24,6 +24,7 @@ const COMPUTED_FAMILIES = [
   'components.source',
   'boreArea',
   'stock.kind',
+  'stock.primerType',
 ];
 
 function sources(folder: string): string {

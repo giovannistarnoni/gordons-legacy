@@ -2,7 +2,7 @@ import { html, LitElement, nothing } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { icon } from '../icons/icons.ts';
-import { lowStock, STOCK_KINDS, type StockItem, type StockKind } from '../state/inventory.ts';
+import { lowStock, PRIMER_TYPES, STOCK_KINDS, type PrimerType, type StockItem, type StockKind } from '../state/inventory.ts';
 import { displayUnit, formatEditable, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
 
@@ -51,7 +51,7 @@ export class StockView extends LitElement {
                 <th>${t('stock.kind')}</th><th>${t('field.name')}</th><th class="number">${t('stock.quantity')}</th>
                 <th class="number">${t('stock.lowLevel')}</th><td></td>
               </tr></thead>
-              <tbody>${repeat(sorted, (item) => item.id, (item) => this.renderRow(item, low.includes(item)))}</tbody>
+              <tbody>${repeat(sorted, (item) => item.id, (item) => html`${this.renderRow(item, low.includes(item))}${this.renderDetail(item)}`)}</tbody>
             </table></div>`}
       </section>
     `;
@@ -79,6 +79,38 @@ export class StockView extends LitElement {
         </button>
       </td>
     </tr>`;
+  }
+
+  /** Kind-specific details on a second row: a primer's type, a powder's model, and any lot. */
+  private renderDetail(item: StockItem) {
+    const { t } = this.context;
+    if (item.kind !== 'primer' && item.kind !== 'powder') return nothing;
+    return html`<tr class="stock-detail"><td colspan="5">
+      ${item.kind === 'primer' ? html`<label>${t('stock.primerType')}
+        <select aria-label=${t('stock.primerType')} @change=${(event: Event) => {
+          const value = (event.target as HTMLSelectElement).value;
+          const { primerType: _ignored, ...rest } = item;
+          const next: StockItem = value === '' ? rest : { ...rest, primerType: value as PrimerType };
+          this.fire('save-stock', next);
+        }}>
+          <option value="" ?selected=${item.primerType === undefined}>${t('stock.primerTypeUnknown')}</option>
+          ${PRIMER_TYPES.map((type) => html`<option value=${type} ?selected=${type === item.primerType}>${t(`stock.primerType.${type}`)}</option>`)}
+        </select></label>` : html`
+        <label>${t('stock.powderMaker')}
+          <input type="text" aria-label=${t('stock.powderMaker')} .value=${live(item.powderModel?.maker ?? '')}
+            @change=${(event: Event) => this.fire('save-stock', { ...item, powderModel: { maker: (event.target as HTMLInputElement).value.trim(), product: item.powderModel?.product ?? '' } })} /></label>
+        <label>${t('stock.powderProduct')}
+          <input type="text" aria-label=${t('stock.powderProduct')} .value=${live(item.powderModel?.product ?? '')}
+            @change=${(event: Event) => this.fire('save-stock', { ...item, powderModel: { maker: item.powderModel?.maker ?? '', product: (event.target as HTMLInputElement).value.trim() } })} /></label>`}
+      <label>${t('stock.lot')}
+        <input type="text" aria-label=${t('stock.lot')} .value=${live(item.lot ?? '')}
+          @change=${(event: Event) => {
+            const value = (event.target as HTMLInputElement).value.trim();
+            const { lot: _ignoredLot, ...rest } = item;
+            const next: StockItem = value === '' ? rest : { ...rest, lot: value };
+            this.fire('save-stock', next);
+          }} /></label>
+    </td></tr>`;
   }
 
   /** A quantity in the item's unit: powder by the chosen mass unit, the rest a count. */

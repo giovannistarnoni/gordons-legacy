@@ -15,6 +15,11 @@ export type StockKind = 'powder' | 'primer' | 'projectile' | 'case';
 
 export const STOCK_KINDS: readonly StockKind[] = ['powder', 'primer', 'projectile', 'case'];
 
+/** Primer pocket size and strength: the type a cartridge's primer pocket takes. */
+export type PrimerType = 'large-rifle' | 'small-rifle' | 'large-pistol' | 'small-pistol' | 'large-rifle-magnum' | 'small-rifle-magnum';
+
+export const PRIMER_TYPES: readonly PrimerType[] = ['large-rifle', 'small-rifle', 'large-pistol', 'small-pistol', 'large-rifle-magnum', 'small-rifle-magnum'];
+
 /** One thing on the shelf. */
 export interface StockItem {
   id: string;
@@ -25,6 +30,12 @@ export interface StockItem {
   quantity: number;
   /** Same unit as the quantity: at or below it, the item is listed as low. Absent: never. */
   lowStock?: number;
+  /** Primers only: the pocket size and strength the primer fits. Absent: not recorded. */
+  primerType?: PrimerType;
+  /** Powders only: the powder model this stock is, by maker and product, so a recommendation can match it exactly. Absent: matched by name only. */
+  powderModel?: { maker: string; product: string };
+  /** The lot on the container, as printed. Absent: not recorded. */
+  lot?: string;
   /** When the entry was last saved, ISO 8601. */
   updatedAt: string;
   /** Made anew at every write; an edit or a batch changes the item only at the revision it read (entry-revision.ts). */
@@ -189,9 +200,26 @@ function checked(entry: StockItem): StockItem[] {
   const kind = STOCK_KINDS.includes(entry.kind) ? entry.kind : undefined;
   if (kind === undefined || typeof entry.name !== 'string' || !Number.isFinite(entry.quantity)) return [];
   const lowStock = typeof entry.lowStock === 'number' && Number.isFinite(entry.lowStock) ? entry.lowStock : undefined;
+  // Details belong to one kind each: a primer type on a powder, or a powder model on a primer, is
+  // dropped rather than carried, so a recommendation never reads a kind's detail as another's.
+  const primerType = kind === 'primer' && PRIMER_TYPES.includes(entry.primerType as PrimerType) ? (entry.primerType as PrimerType) : undefined;
+  const powderModel =
+    kind === 'powder' && typeof entry.powderModel === 'object' && entry.powderModel !== null &&
+    typeof entry.powderModel.maker === 'string' && entry.powderModel.maker !== '' &&
+    typeof entry.powderModel.product === 'string' && entry.powderModel.product !== ''
+      ? { maker: entry.powderModel.maker, product: entry.powderModel.product }
+      : undefined;
+  const lot = typeof entry.lot === 'string' && entry.lot !== '' ? entry.lot : undefined;
   const updatedAt = typeof entry.updatedAt === 'string' && entry.updatedAt !== '' ? entry.updatedAt : new Date(0).toISOString();
   const revision = typeof entry.revision === 'string' ? { revision: entry.revision } : {};
-  return [{ id: entry.id, kind, name: entry.name, quantity: Math.max(0, entry.quantity), ...(lowStock === undefined ? {} : { lowStock }), updatedAt, ...revision }];
+  return [{
+    id: entry.id, kind, name: entry.name, quantity: Math.max(0, entry.quantity),
+    ...(lowStock === undefined ? {} : { lowStock }),
+    ...(primerType === undefined ? {} : { primerType }),
+    ...(powderModel === undefined ? {} : { powderModel }),
+    ...(lot === undefined ? {} : { lot }),
+    updatedAt, ...revision,
+  }];
 }
 
 /** A stored item as the backup carries it: everything but the store's own id. */

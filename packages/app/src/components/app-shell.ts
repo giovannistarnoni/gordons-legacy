@@ -330,7 +330,7 @@ export class AppShell extends LitElement {
         @use-stock=${(event: CustomEvent<Use[]>) => void this.useStock(event.detail)}
         @close=${() => (this.batch = undefined)}></gl-batch-dialog>
       <gl-converter-dialog .open=${this.converterOpen} .context=${this.context} @close=${() => (this.converterOpen = false)}></gl-converter-dialog>
-      <gl-new-load-dialog .open=${this.newLoadOpen} .entries=${this.components.entries} .context=${this.context}
+      <gl-new-load-dialog .open=${this.newLoadOpen} .entries=${this.components.entries} .stock=${this.inventory.entries} .context=${this.context}
         .sources=${cloneSources(this.store.documents, this.library.entries)}
         .firearms=${this.newLoadOpen ? choosableFirearms(this.firearms.entries, this.library.entries, this.publishedGuns ?? []) : []}
         .loading=${this.publishedGuns === undefined}

@@ -8,6 +8,7 @@ import { copyLoadInputs, type CloneSource } from '../state/load-copy.ts';
 import { caliberValues, createLoad, NEW_LOAD_FIELDS, type NewLoadValues } from '../state/new-load.ts';
 import { displayUnit, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
+import './recommendation-dialog.ts';
 
 type Step = 'start' | 'clone' | 'clone-name' | 'start-point' | 'gun' | 'caliber' | 'projectile' | 'propellant' | 'review';
 const STEP_LABELS: Record<Step, MessageKey> = {
@@ -25,10 +26,11 @@ export class NewLoadDialog extends LitElement {
   static override properties = {
     open: { attribute: false }, entries: { attribute: false }, sources: { attribute: false },
     firearms: { attribute: false }, loading: { attribute: false }, context: { attribute: false },
+    stock: { attribute: false },
     step: { state: true }, filter: { state: true }, title: { state: true },
     selected: { state: true }, values: { state: true }, error: { state: true },
     changingCartridge: { state: true },
-    technicalOpen: { state: true },
+    technicalOpen: { state: true }, recommendationOpen: { state: true },
   };
 
   declare open: boolean;
@@ -37,6 +39,7 @@ export class NewLoadDialog extends LitElement {
   declare firearms: Firearm[];
   declare loading: boolean;
   declare context: UiContext;
+  declare stock: import('../state/inventory.ts').StockItem[];
   declare step: Step;
   declare filter: string;
   declare title: string;
@@ -45,6 +48,7 @@ export class NewLoadDialog extends LitElement {
   declare error: string;
   declare changingCartridge: boolean;
   declare technicalOpen: boolean;
+  declare recommendationOpen: boolean;
   private enteredValues = new Set<keyof NewLoadValues>();
   // Keep component identities stable across background repository refreshes while choosing.
   private choices: ComponentEntry[] = [];
@@ -60,6 +64,7 @@ export class NewLoadDialog extends LitElement {
     this.sources = [];
     this.firearms = [];
     this.loading = false;
+    this.stock = [];
     this.step = 'start';
     this.filter = '';
     this.title = '';
@@ -68,6 +73,7 @@ export class NewLoadDialog extends LitElement {
     this.error = '';
     this.changingCartridge = false;
     this.technicalOpen = false;
+    this.recommendationOpen = false;
   }
 
   protected override createRenderRoot(): HTMLElement { return this; }
@@ -82,6 +88,7 @@ export class NewLoadDialog extends LitElement {
       this.clone = undefined;
       this.gunCartridge = undefined;
       this.changingCartridge = false;
+      this.recommendationOpen = false;
       this.enteredValues.clear();
       this.go('start');
     }
@@ -116,6 +123,22 @@ export class NewLoadDialog extends LitElement {
           ${this.step === 'review' || this.step === 'clone-name'
             ? html`<button type="submit" form="new-load-form">${t('documents.create')}</button>` : nothing}
         </footer>
+        <gl-recommendation-dialog
+          .open=${this.recommendationOpen}
+          .entries=${this.choices}
+          .stock=${this.stock}
+          .engine=${this.context.engine}
+          .caliberId=${this.selected.caliber}
+          .projectileId=${this.selected.projectile}
+          .barrelLength=${this.recommendationBarrelLength()}
+          .context=${this.context}
+          @pick-powder=${(event: CustomEvent<{ id: string }>) => {
+            this.recommendationOpen = false;
+            this.selected = { ...this.selected, propellant: event.detail.id };
+            this.go('review');
+          }}
+          @close=${() => { this.recommendationOpen = false; }}
+        ></gl-recommendation-dialog>
       </dialog>`;
   }
 
@@ -205,6 +228,8 @@ export class NewLoadDialog extends LitElement {
     const found = rows.filter((row) => matches(`${row.name} ${row.detail} ${row.origin}`));
     return html`
       ${this.summary()}
+      ${this.step === 'propellant' && this.selected.caliber && this.selected.projectile
+        ? html`<p><button @click=${() => { this.recommendationOpen = true; }}>${t('recommendation.open')}</button></p>` : nothing}
       ${this.step === 'gun' ? html`<p class="note">${t('firearm.publishedNote')}</p>` : nothing}
       ${this.step === 'caliber' && (this.selected.caliber || this.gunCartridge)
         ? html`<p>${t('documents.acceptCartridge')}</p>` : nothing}
@@ -350,6 +375,13 @@ export class NewLoadDialog extends LitElement {
       updated[field.name] = shown === undefined ? '' : String(Number(shown.toPrecision(12)));
     }
     this.values = updated;
+  }
+
+  /** The barrel length the recommendation simulates with: the gun's, or the value entered so far. */
+  private recommendationBarrelLength(): number | undefined {
+    if (this.firearm) return this.firearm.barrel.length;
+    const entered = parseNumber(this.values.barrelLength ?? '');
+    return entered === undefined ? undefined : displayUnit('barrelLength', this.context.units).toSi(entered);
   }
 
   private go(step: Step): void {

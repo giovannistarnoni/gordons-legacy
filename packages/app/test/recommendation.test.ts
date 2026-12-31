@@ -1,0 +1,76 @@
+import { grtTraditional } from '@gordons-legacy/engine';
+import { describe, expect, it } from 'vitest';
+import { communityComponents } from '../src/state/components.ts';
+import { recommend } from '../src/state/recommendation.ts';
+import type { StockItem } from '../src/state/inventory.ts';
+
+const entries = communityComponents();
+const caliberEntry = entries.find((entry) => entry.kind === 'caliber')!;
+const projectileEntry = entries.find((entry) => entry.kind === 'projectile')!;
+if (caliberEntry.kind !== 'caliber' || projectileEntry.kind !== 'projectile') throw new Error('Missing fixture');
+const powders = entries.flatMap((entry) => (entry.kind === 'propellant' ? [entry.value] : []));
+
+function stockItem(partial: Partial<StockItem> & Pick<StockItem, 'kind' | 'name' | 'quantity'>): StockItem {
+  return { id: partial.name, updatedAt: '2026-12-31T00:00:00Z', ...partial };
+}
+
+describe('recommend', () => {
+  it('simulates candidates at the probe fill and reports headroom, fit and stock', () => {
+    const baseline = recommend({
+      caliber: caliberEntry.value, barrelLength: 0.61, projectile: projectileEntry.value,
+      engine: grtTraditional, powders, stock: [],
+    });
+    expect(baseline.powders.length).toBeGreaterThan(0);
+    const first = baseline.powders[0]!;
+    const stock: StockItem[] = [
+      stockItem({ kind: 'powder', name: 'Shelf powder', quantity: 1, powderModel: { maker: first.maker, product: first.product }, lot: 'L1' }),
+      stockItem({ kind: 'primer', name: 'Primer A', quantity: 10, primerType: 'large-rifle' }),
+    ];
+    const result = recommend({
+      caliber: caliberEntry.value, barrelLength: 0.61, projectile: projectileEntry.value,
+      engine: grtTraditional, powders, stock,
+    });
+    expect(result.probeFill).toBe(0.65);
+    expect(result.powders.length).toBeGreaterThan(0);
+    for (const candidate of result.powders) {
+      expect(candidate.chargeMass).toBeGreaterThan(0);
+      expect(candidate.velocity).toBeGreaterThan(0);
+      expect(candidate.maxPressure).toBeGreaterThan(0);
+      expect(candidate.headroom).toBeCloseTo((caliberEntry.value.maxPressure - candidate.maxPressure) / caliberEntry.value.maxPressure, 12);
+      expect(candidate.score).toBeGreaterThan(0);
+    }
+    const scores = result.powders.map((candidate) => candidate.score);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+    const stocked = result.powders.find((candidate) => candidate.maker === first.maker && candidate.product === first.product);
+    expect(stocked?.inStock).toBe(true);
+  });
+
+  it('skips a powder with no bulk density instead of simulating it on a guess', () => {
+    const result = recommend({
+      caliber: caliberEntry.value, barrelLength: 0.61, projectile: projectileEntry.value,
+      engine: grtTraditional, powders: [{ ...powders[0]!, bulkDensity: 0 }], stock: [],
+    });
+    expect(result.powders).toEqual([]);
+  });
+
+  it('lists primers by type match, then quantity, and flags unknown cartridge types', () => {
+    const result = recommend({
+      caliber: { ...caliberEntry.value, name: '6.5 Creedmoor' }, barrelLength: 0.61, projectile: projectileEntry.value,
+      engine: grtTraditional, powders: [], stock: [
+        stockItem({ kind: 'primer', name: 'Wrong', quantity: 900, primerType: 'small-rifle' }),
+        stockItem({ kind: 'primer', name: 'Right', quantity: 10, primerType: 'large-rifle' }),
+        stockItem({ kind: 'primer', name: 'Unknown', quantity: 50 }),
+      ],
+    });
+    expect(result.primerType).toBe('large-rifle');
+    expect(result.primers.map(({ item, matchesType }) => [item.name, matchesType])).toEqual([
+      ['Right', true], ['Wrong', false], ['Unknown', false],
+    ]);
+    const unknown = recommend({
+      caliber: { ...caliberEntry.value, name: 'Unlisted cartridge' }, barrelLength: 0.61, projectile: projectileEntry.value,
+      engine: grtTraditional, powders: [], stock: [stockItem({ kind: 'primer', name: 'Any', quantity: 1, primerType: 'large-rifle' })],
+    });
+    expect(unknown.primerType).toBeUndefined();
+    expect(unknown.primers[0]?.matchesType).toBe(false);
+  });
+});

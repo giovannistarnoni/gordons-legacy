@@ -4,7 +4,7 @@ import { exampleLoad } from '../src/state/example-load.ts';
 import { FirearmLibrary, newFirearm, type FirearmEntry } from '../src/state/firearms.ts';
 import { memoryStore } from '../src/state/indexed-db.ts';
 import { EntryConflict } from '../src/state/entry-revision.ts';
-import { batchUses, Inventory, lowStock, type StockItem } from '../src/state/inventory.ts';
+import { batchUses, checkStockItem, Inventory, lowStock, type StockItem } from '../src/state/inventory.ts';
 import { Library } from '../src/state/library.ts';
 import { memoryStorage } from '../src/state/library-storage.ts';
 
@@ -69,6 +69,21 @@ describe('the stock', () => {
     const firearms = new FirearmLibrary(memoryStore());
     expect(await readBackup(text, library, firearms, restored)).toEqual({ added: 1, failed: 0 });
     expect(restored.entries).toMatchObject([{ kind: 'primer', name: 'CCI 200', quantity: 900, lowStock: 100 }]);
+  });
+});
+
+describe('kind-specific stock details', () => {
+  it('keeps a primer type, a powder model and a lot, each on its own kind only', () => {
+    expect(checkStockItem({ kind: 'primer', name: 'CCI 200', quantity: 100, primerType: 'large-rifle', lot: '24A' }))
+      .toMatchObject({ primerType: 'large-rifle', lot: '24A' });
+    expect(checkStockItem({ kind: 'powder', name: 'H4350', quantity: 1, powderModel: { maker: 'Hodgdon', product: 'H4350' } }))
+      .toMatchObject({ powderModel: { maker: 'Hodgdon', product: 'H4350' } });
+    // A detail on the wrong kind, or an unrecognised one, is dropped rather than carried.
+    expect(checkStockItem({ kind: 'powder', name: 'X', quantity: 1, primerType: 'large-rifle' })).not.toHaveProperty('primerType');
+    expect(checkStockItem({ kind: 'primer', name: 'X', quantity: 1, powderModel: { maker: 'A', product: 'B' } })).not.toHaveProperty('powderModel');
+    expect(checkStockItem({ kind: 'primer', name: 'X', quantity: 1, primerType: 'mystery' })).not.toHaveProperty('primerType');
+    expect(checkStockItem({ kind: 'powder', name: 'X', quantity: 1, powderModel: { maker: '', product: 'B' } })).not.toHaveProperty('powderModel');
+    expect(checkStockItem({ kind: 'case', name: 'X', quantity: 1, lot: '' })).not.toHaveProperty('lot');
   });
 });
 
