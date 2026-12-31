@@ -6,6 +6,7 @@ import { caliberChoices, calibersFromLoads, compatibleProjectiles, matchingCalib
 import { firearmLabel } from '../state/firearms.ts';
 import { copyLoadInputs, type CloneSource } from '../state/load-copy.ts';
 import { caliberValues, createLoad, NEW_LOAD_FIELDS, type NewLoadValues } from '../state/new-load.ts';
+import { orderByCompatibilityScore, recommend } from '../state/recommendation.ts';
 import { displayUnit, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
 import './recommendation-dialog.ts';
@@ -75,6 +76,9 @@ export class NewLoadDialog extends LitElement {
     this.technicalOpen = false;
     this.recommendationOpen = false;
   }
+
+  /** Compatibility scores for the propellant list, cached per caliber/projectile/barrel. */
+  private compatibilityCache: { key: string; scores: Map<string, number> } | undefined;
 
   protected override createRenderRoot(): HTMLElement { return this; }
 
@@ -197,16 +201,16 @@ export class NewLoadDialog extends LitElement {
     }
     const matches = (text: string) => this.filter.toLocaleLowerCase().trim().split(/\s+/)
       .every((word) => text.toLocaleLowerCase().includes(word));
-    const rows: Array<{ name: string; detail: string; origin: string; choose: () => void }> = [];
+    const rows: Array<{ id: string; name: string; detail: string; origin: string; choose: () => void }> = [];
     if (this.step === 'clone') {
-      for (const source of this.sources) rows.push({ name: source.name,
+      for (const source of this.sources) rows.push({ id: source.id, name: source.name,
         detail: [source.load.barrel.name, source.load.cartridge.name, source.load.projectile.name,
           source.load.propellant.maker, source.load.propellant.product].filter(Boolean).join(' · '),
         origin: t(source.origin === 'open' ? 'documents.openSource' : 'library.title'),
         choose: () => { this.clone = source; this.title = t('documents.copyName', { name: source.name }); this.go('clone-name'); },
       });
     } else if (this.step === 'gun') {
-      for (const firearm of this.firearms) rows.push({ name: firearmLabel(firearm),
+      for (const firearm of this.firearms) rows.push({ id: firearm.name, name: firearmLabel(firearm),
         detail: [firearm.cartridge, `${t('field.barrelLength')}: ${quantity(firearm.barrel.length, 'barrelLength')}`].filter(Boolean).join(' · '),
         origin: firearm.source?.kind === 'published' ? `${t('firearm.published')} · ${firearm.source.publisher ?? ''}` : t('components.yours'),
         choose: () => {
@@ -228,7 +232,7 @@ export class NewLoadDialog extends LitElement {
         ? compatibleProjectiles(foundCaliber?.kind === 'caliber' ? foundCaliber.value : undefined, this.choices)
         : this.choices.filter((entry) => entry.kind === this.step);
       for (const entry of pool) rows.push({
-        name: this.componentName(entry),
+        id: entry.id, name: this.componentName(entry),
         detail: entry.kind === 'projectile'
           ? `${quantity(entry.value.mass, 'projectileMass')} · ${quantity(entry.value.diameter, 'length')}`
           : entry.kind === 'caliber' && entry.value.typicalCaseCapacity !== undefined
@@ -237,11 +241,17 @@ export class NewLoadDialog extends LitElement {
         origin: t(originLabel(entry.source)), choose: () => this.choose(entry),
       });
     }
-    const found = rows.filter((row) => matches(`${row.name} ${row.detail} ${row.origin}`));
+    let found = rows.filter((row) => matches(`${row.name} ${row.detail} ${row.origin}`));
+    // The powder list is always in compatibility order; powders that cannot be simulated stay last.
+    if (this.step === 'propellant') {
+      const scores = this.compatibilityScores();
+      found = orderByCompatibilityScore(found, (row) => scores.get(row.id));
+    }
     return html`
       ${this.summary()}
-      ${this.step === 'propellant' && this.recommendationCaliber() && this.selected.projectile
-        ? html`<p><button @click=${() => { this.recommendationOpen = true; }}>${t('recommendation.open')}</button></p>` : nothing}
+      ${this.step === 'propellant' && this.recommendationCaliber() && this.selected.projectile ? html`
+        <p><button @click=${() => { this.recommendationOpen = true; }}>${t('recommendation.open')}</button></p>
+        <p class="note">${t('recommendation.probe', { fill: '65' })}</p>` : nothing}
       ${this.step === 'gun' ? html`<p class="note">${t('firearm.publishedNote')}</p>` : nothing}
       ${this.step === 'caliber' && (this.selected.caliber || this.gunCartridge)
         ? html`<p>${t('documents.acceptCartridge')}</p>` : nothing}
@@ -392,6 +402,33 @@ export class NewLoadDialog extends LitElement {
   /** The caliber the recommendation simulates with, resolving a gun's named cartridge when no definition was chosen. */
   private recommendationCaliber(): string | undefined {
     return recommendationCaliberId(this.selected.caliber, this.gunCartridge, this.choices);
+  }
+
+  /**
+   * Local compatibility scores for the propellant list (fit, stock, pressure headroom at the probe
+   * charge — the same numbers the suggestion dialog ranks by, without asking any AI). Cached per
+   * caliber/projectile/barrel so re-renders and filtering do not resimulate; powders that cannot be
+   * simulated simply have no score and stay last.
+   */
+  private compatibilityScores(): Map<string, number> {
+    const caliber = this.choices.find((entry) => entry.id === this.recommendationCaliber());
+    const projectile = this.choices.find((entry) => entry.id === this.selected.projectile);
+    const barrelLength = this.recommendationBarrelLength();
+    if (caliber?.kind !== 'caliber' || projectile?.kind !== 'projectile' || barrelLength === undefined) return new Map();
+    const key = `${caliber.id}|${projectile.id}|${barrelLength}`;
+    if (this.compatibilityCache?.key === key) return this.compatibilityCache.scores;
+    const ranked = recommend({
+      caliber: caliber.value, barrelLength, projectile: projectile.value, engine: this.context.engine,
+      powders: this.choices.filter((entry) => entry.kind === 'propellant').map((entry) => entry.value),
+      stock: this.stock,
+    });
+    const scores = new Map<string, number>();
+    for (const candidate of ranked.powders) {
+      const entry = this.choices.find((entry) => entry.kind === 'propellant' && entry.value === candidate.propellant);
+      if (entry) scores.set(entry.id, candidate.score);
+    }
+    this.compatibilityCache = { key, scores };
+    return scores;
   }
 
   /** The barrel length the recommendation simulates with: the gun's, or the value entered so far. */

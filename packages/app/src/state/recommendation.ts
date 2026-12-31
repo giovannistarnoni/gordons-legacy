@@ -113,6 +113,17 @@ function scoreCandidate(candidate: Omit<PowderCandidate, 'score'>): number {
   return score;
 }
 
+/**
+ * Items in compatibility order: highest score first, items without a score last, ties in their
+ * original order. The powder list uses this so a toggle can reorder without recomputing anything.
+ */
+export function orderByCompatibilityScore<T>(items: readonly T[], scoreFor: (item: T) => number | undefined): T[] {
+  return items
+    .map((item, index) => ({ item, index, score: scoreFor(item) }))
+    .sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity) || a.index - b.index)
+    .map(({ item }) => item);
+}
+
 /** Simulates every candidate powder at the probe charge and ranks them; primers by type, then quantity. */
 export function recommend(request: RecommendationRequest): Recommendation {
   const { caliber, barrelLength, projectile, engine, powders, stock } = request;

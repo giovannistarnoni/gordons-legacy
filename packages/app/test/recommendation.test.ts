@@ -1,7 +1,7 @@
 import { grtTraditional } from '@gordons-legacy/engine';
 import { describe, expect, it } from 'vitest';
 import { communityComponents } from '../src/state/components.ts';
-import { recommend } from '../src/state/recommendation.ts';
+import { orderByCompatibilityScore, recommend } from '../src/state/recommendation.ts';
 import type { StockItem } from '../src/state/inventory.ts';
 
 const entries = communityComponents();
@@ -13,6 +13,16 @@ const powders = entries.flatMap((entry) => (entry.kind === 'propellant' ? [entry
 function stockItem(partial: Partial<StockItem> & Pick<StockItem, 'kind' | 'name' | 'quantity'>): StockItem {
   return { id: partial.name, updatedAt: '2026-12-31T00:00:00Z', ...partial };
 }
+
+describe('orderByCompatibilityScore', () => {
+  it('puts highest scores first, unscored items last, and keeps ties in order', () => {
+    const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+    const scores = new Map([['a', 60], ['b', 90], ['c', 60]]);
+    expect(orderByCompatibilityScore(items, (item) => scores.get(item.id)).map((item) => item.id))
+      .toEqual(['b', 'a', 'c', 'd']);
+    expect(items.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
 
 describe('recommend', () => {
   it('simulates candidates at the probe fill and reports headroom, fit and stock', () => {
