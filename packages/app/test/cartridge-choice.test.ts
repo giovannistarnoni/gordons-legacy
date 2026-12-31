@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { communityComponents, grtComponents, type ComponentEntry } from '../src/state/components.ts';
-import { caliberChoices, calibersFromLoads, matchingCaliber, recommendationCaliberId } from '../src/state/cartridge-choice.ts';
+import { caliberChoices, calibersFromLoads, compatibleProjectiles, matchingCaliber, recommendationCaliberId } from '../src/state/cartridge-choice.ts';
 import { exampleLoad } from '../src/state/example-load.ts';
 
 const base = communityComponents().find((entry) => entry.kind === 'caliber')!;
@@ -73,6 +73,30 @@ describe('gun cartridge preselection', () => {
     expect(matchingCaliber('9x19 mm', [plus])).toBeUndefined();
     expect(matchingCaliber('.357', [entry('.357 SIG'), entry('.357 Magnum')])).toBeUndefined();
     expect(matchingCaliber('', [entry('9 mm Luger')])).toBeUndefined();
+  });
+
+  it('offers only projectiles whose diameter fits the chosen caliber', () => {
+    const projectile = (name: string, diameter: number): ComponentEntry => {
+      const base = communityComponents().find((entry) => entry.kind === 'projectile')!;
+      if (base.kind !== 'projectile') throw new Error('Missing fixture');
+      return { ...base, id: name, value: { ...base.value, name, diameter } };
+    };
+    const entries = [
+      projectile('fit', 0.00782), projectile('edge', 0.00787), projectile('too big', 0.00788),
+      projectile('too small', 0.00771), entry('not a projectile'),
+    ];
+    const caliber = { ...definition, rifling: { grooveDiameter: 0.00782, boreDiameter: 0.00762, effectiveBoreArea: 4.75e-5, grooves: 4, grooveWidth: 0.00381 } };
+    expect(compatibleProjectiles(caliber, entries).map((entry) => entry.id)).toEqual(['fit', 'edge']);
+    // Without rifling, the case's projectile diameter decides; without any diameter, nothing is hidden.
+    const caseOnly = structuredClone(definition);
+    delete caseOnly.rifling;
+    caseOnly.caseDimensions = { ...caseOnly.caseDimensions!, projectileDiameter: 0.00782 };
+    expect(compatibleProjectiles(caseOnly, entries).map((entry) => entry.id)).toEqual(['fit', 'edge']);
+    const bare = structuredClone(definition);
+    delete bare.rifling;
+    delete bare.caseDimensions;
+    expect(compatibleProjectiles(bare, entries)).toHaveLength(4);
+    expect(compatibleProjectiles(undefined, entries)).toHaveLength(4);
   });
 
   it('uses an existing load definition and keeps conflicting definitions undecided', () => {

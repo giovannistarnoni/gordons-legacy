@@ -1,7 +1,12 @@
+import type { CaliberDefinition } from '@gordons-legacy/formats';
 import type { ComponentEntry } from './components.ts';
 import type { CloneSource } from './load-copy.ts';
 
 type CaliberEntry = Extract<ComponentEntry, { kind: 'caliber' }>;
+type ProjectileEntry = Extract<ComponentEntry, { kind: 'projectile' }>;
+
+/** Projectiles within this of the caliber's diameter count as the same diameter, m (0.05 mm). */
+const SAME_DIAMETER = 0.00005;
 
 /** Existing loads can supply definitions missing from the community component snapshot. */
 export function calibersFromLoads(sources: readonly CloneSource[]): CaliberEntry[] {
@@ -82,6 +87,22 @@ export function recommendationCaliberId(
   if (selectedCaliberId) return selectedCaliberId;
   if (!gunCartridge) return undefined;
   return (matchingCaliber(gunCartridge, entries) ?? caliberChoices(gunCartridge, entries)[0])?.id;
+}
+
+/**
+ * Only the projectiles whose diameter fits the caliber: within `SAME_DIAMETER` of the groove diameter
+ * (the case's projectile diameter when no rifling is given). With no diameter on the definition the
+ * choice is unconstrained — hiding every projectile would strand the wizard on a definition that
+ * simply does not state one.
+ */
+export function compatibleProjectiles(
+  caliber: CaliberDefinition | undefined,
+  entries: readonly ComponentEntry[],
+): ProjectileEntry[] {
+  const projectiles = entries.filter((entry): entry is ProjectileEntry => entry.kind === 'projectile');
+  const target = caliber?.rifling?.grooveDiameter ?? caliber?.caseDimensions?.projectileDiameter;
+  if (target === undefined || !Number.isFinite(target) || target <= 0) return projectiles;
+  return projectiles.filter((entry) => Math.abs(entry.value.diameter - target) <= SAME_DIAMETER);
 }
 
 /** Prefer the most trusted origin's exact definition; conflicting matches leave the gun's named cartridge selected. */

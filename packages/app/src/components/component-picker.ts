@@ -244,13 +244,14 @@ export class ComponentPicker extends LitElement {
               <th>${t('components.source')}</th>
               <th>${t('components.standard')}</th>
               <th>${t('field.maxPressure')}</th>
+              <th>${t('field.caseCapacity')}</th>
               <th>${t('field.grooveDiameter')} (${lengthUnit.symbol})</th>
               <th>${t('field.caseLength')} (${lengthUnit.symbol})</th>
               <th>${t('components.maximumOverallLength')} (${lengthUnit.symbol})</th>
             </tr>
           </thead>
           <tbody>
-            ${rows.length === 0 ? html`<tr><td colspan="8" class="note">${t('components.noCaliber')}</td></tr>` : nothing}
+            ${rows.length === 0 ? html`<tr><td colspan="9" class="note">${t('components.noCaliber')}</td></tr>` : nothing}
             ${rows.map(
               (entry) => html`<tr>
                 <td><button @click=${() => this.choose('choose-caliber', entry.value)}>${t('components.use')}</button></td>
@@ -258,6 +259,7 @@ export class ComponentPicker extends LitElement {
                 <td>${this.sourceText(entry.source)}</td>
                 <td>${entry.value.standard}</td>
                 <td>${entry.value.maxPressure > 0 ? quantity(entry.value.maxPressure, 'pressure') : ''}</td>
+                <td>${entry.value.typicalCaseCapacity === undefined ? '' : quantity(entry.value.typicalCaseCapacity, 'caseCapacity')}</td>
                 <td>${lengthCell(entry.value.rifling?.grooveDiameter)}</td>
                 <td>${lengthCell(entry.value.caseDimensions?.caseLength)}</td>
                 <td>${lengthCell(entry.value.caseDimensions?.maximumOverallLength)}</td>

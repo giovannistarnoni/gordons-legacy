@@ -2,7 +2,7 @@ import type { Firearm } from '@gordons-legacy/formats';
 import { html, LitElement, nothing } from 'lit';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { originLabel, type ComponentEntry } from '../state/components.ts';
-import { caliberChoices, calibersFromLoads, matchingCaliber, recommendationCaliberId } from '../state/cartridge-choice.ts';
+import { caliberChoices, calibersFromLoads, compatibleProjectiles, matchingCaliber, recommendationCaliberId } from '../state/cartridge-choice.ts';
 import { firearmLabel } from '../state/firearms.ts';
 import { copyLoadInputs, type CloneSource } from '../state/load-copy.ts';
 import { caliberValues, createLoad, NEW_LOAD_FIELDS, type NewLoadValues } from '../state/new-load.ts';
@@ -221,11 +221,19 @@ export class NewLoadDialog extends LitElement {
         },
       });
     } else {
-      for (const entry of this.choices.filter((entry) => entry.kind === this.step)) rows.push({
+      // Once a caliber is known, only projectiles that fit it are offered.
+      const foundCaliber = this.step === 'projectile'
+        ? this.choices.find((entry) => entry.id === this.recommendationCaliber()) : undefined;
+      const pool = this.step === 'projectile'
+        ? compatibleProjectiles(foundCaliber?.kind === 'caliber' ? foundCaliber.value : undefined, this.choices)
+        : this.choices.filter((entry) => entry.kind === this.step);
+      for (const entry of pool) rows.push({
         name: this.componentName(entry),
         detail: entry.kind === 'projectile'
           ? `${quantity(entry.value.mass, 'projectileMass')} · ${quantity(entry.value.diameter, 'length')}`
-          : entry.source.author,
+          : entry.kind === 'caliber' && entry.value.typicalCaseCapacity !== undefined
+            ? [quantity(entry.value.typicalCaseCapacity, 'caseCapacity'), entry.source.author].filter(Boolean).join(' · ')
+            : entry.source.author,
         origin: t(originLabel(entry.source)), choose: () => this.choose(entry),
       });
     }
