@@ -1,7 +1,7 @@
 import { grtTraditional } from '@gordons-legacy/engine';
 import { describe, expect, it } from 'vitest';
 import { communityComponents } from '../src/state/components.ts';
-import { orderByVelocity, recommend } from '../src/state/recommendation.ts';
+import { orderByBurnCompletion, recommend } from '../src/state/recommendation.ts';
 import type { StockItem } from '../src/state/inventory.ts';
 
 const entries = communityComponents();
@@ -14,17 +14,17 @@ function stockItem(partial: Partial<StockItem> & Pick<StockItem, 'kind' | 'name'
   return { id: partial.name, updatedAt: '2026-12-31T00:00:00Z', ...partial };
 }
 
-describe('orderByVelocity', () => {
-  it('puts fastest in-pressure items first, over-maximum ones after, unscored last, ties in order', () => {
+describe('orderByBurnCompletion', () => {
+  it('puts 100 %-burn in-pressure items first, burnout decreasing from 100 % of the barrel, then incomplete, over-maximum and unscored last', () => {
     const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }];
     const info = new Map([
-      ['a', { velocity: 800, overMax: false }],
-      ['b', { velocity: 900, overMax: true }],
-      ['c', { velocity: 800, overMax: false }],
-      ['e', { velocity: 850, overMax: false }],
+      ['a', { burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.5, overMax: false }],
+      ['b', { burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.9, overMax: true }],
+      ['c', { burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.8, overMax: false }],
+      ['d', { burntFractionAtMuzzle: 0.85, burnoutFractionOfBarrel: undefined, overMax: false }],
     ]);
-    expect(orderByVelocity(items, (item) => info.get(item.id)).map((item) => item.id))
-      .toEqual(['e', 'a', 'c', 'b', 'd']);
+    expect(orderByBurnCompletion(items, (item) => info.get(item.id)).map((item) => item.id))
+      .toEqual(['c', 'a', 'd', 'b', 'e']);
     expect(items.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 });
@@ -66,14 +66,19 @@ describe('recommend', () => {
       expect(Math.max(...overMax.map((candidate) => candidate.score)))
         .toBeLessThan(Math.min(...inPressure.map((candidate) => candidate.score)));
     }
-    // Decreasing velocity, in-pressure candidates first and over-maximum ones after.
+    // 100 % burn first, burnout decreasing from 100 % of the barrel; in-pressure before over-maximum.
     const firstOverMax = result.powders.findIndex((candidate) => candidate.headroom < 0);
     if (firstOverMax >= 0) {
       expect(result.powders.slice(firstOverMax).every((candidate) => candidate.headroom < 0)).toBe(true);
     }
     for (const group of [inPressure, overMax]) {
-      const velocities = group.map((candidate) => candidate.velocity);
-      expect(velocities).toEqual([...velocities].sort((a, b) => b - a));
+      const full = group.filter((candidate) => candidate.burntFractionAtMuzzle >= 0.999);
+      const partial = group.filter((candidate) => candidate.burntFractionAtMuzzle < 0.999);
+      expect(group.slice(0, full.length)).toEqual(full);
+      const burnouts = full.map((candidate) => candidate.burnoutFractionOfBarrel ?? -Infinity);
+      expect(burnouts).toEqual([...burnouts].sort((a, b) => b - a));
+      const burnt = partial.map((candidate) => candidate.burntFractionAtMuzzle);
+      expect(burnt).toEqual([...burnt].sort((a, b) => b - a));
     }
     const stocked = result.powders.find((candidate) => candidate.maker === first.maker && candidate.product === first.product);
     expect(stocked?.inStock).toBe(true);

@@ -6,7 +6,7 @@ import { caliberChoices, calibersFromLoads, compatibleProjectiles, matchingCalib
 import { firearmLabel } from '../state/firearms.ts';
 import { copyLoadInputs, type CloneSource } from '../state/load-copy.ts';
 import { caliberValues, createLoad, NEW_LOAD_FIELDS, type NewLoadValues } from '../state/new-load.ts';
-import { orderByVelocity, recommend, type PowderOrderInfo } from '../state/recommendation.ts';
+import { orderByBurnCompletion, recommend, type PowderOrderInfo } from '../state/recommendation.ts';
 import { displayUnit, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
 import './recommendation-dialog.ts';
@@ -242,11 +242,11 @@ export class NewLoadDialog extends LitElement {
       });
     }
     let found = rows.filter((row) => matches(`${row.name} ${row.detail} ${row.origin}`));
-    // The powder list is always in decreasing velocity order (in-pressure first); powders that
+    // The powder list is always in 100 %-burn order (in-pressure first); powders that
     // cannot be simulated stay last.
     if (this.step === 'propellant') {
       const info = this.powderOrderInfo();
-      found = orderByVelocity(found, (row) => info.get(row.id));
+      found = orderByBurnCompletion(found, (row) => info.get(row.id));
     }
     return html`
       ${this.summary()}
@@ -406,7 +406,7 @@ export class NewLoadDialog extends LitElement {
   }
 
   /**
-   * Velocity and pressure-gate facts for the propellant list, from the same local probe-charge
+   * Burn-completion and pressure-gate facts for the propellant list, from the same local probe-charge
    * simulation the suggestion dialog ranks by, without asking any AI. Cached per
    * caliber/projectile/barrel so re-renders and filtering do not resimulate; powders that cannot
    * be simulated simply have no facts and stay last.
@@ -426,7 +426,11 @@ export class NewLoadDialog extends LitElement {
     const info = new Map<string, PowderOrderInfo>();
     for (const candidate of ranked.powders) {
       const entry = this.choices.find((entry) => entry.kind === 'propellant' && entry.value === candidate.propellant);
-      if (entry) info.set(entry.id, { velocity: candidate.velocity, overMax: candidate.headroom < 0 });
+      if (entry) info.set(entry.id, {
+        burntFractionAtMuzzle: candidate.burntFractionAtMuzzle,
+        burnoutFractionOfBarrel: candidate.burnoutFractionOfBarrel,
+        overMax: candidate.headroom < 0,
+      });
     }
     this.powderOrderCache = { key, info };
     return info;

@@ -12,7 +12,8 @@ import { primerTypeFor } from './primer-types.ts';
  * density — with the engine the user selected, and scored on what the simulation and the shelf can
  * say: pressure inside the cartridge maximum (a gate, never traded away), burn completion just
  * before the muzzle at that probe charge, a validated powder fit, and stock enough for a hundred
- * rounds — and the candidates are ordered by decreasing simulated velocity inside that gate. The
+ * rounds — and the candidates are ordered by 100 % burn, burnout decreasing from 100 % of the
+ * barrel, inside that gate. The
  * ranking is the fallback when no AI service is configured or answers, and the numbers
  * an AI service is given to order: it never sees a charge it could invent, and the draft it leads
  * to still carries the probe charge as a starting point, not a recommendation to load. Burn
@@ -134,26 +135,41 @@ function scoreCandidate(candidate: Omit<PowderCandidate, 'score'>): number {
   return score;
 }
 
-/** The ordering facts for one powder: simulated velocity at the probe charge and the pressure gate. */
+/** The ordering facts for one powder: burn completion at the probe charge and the pressure gate. */
 export interface PowderOrderInfo {
-  /** Simulated muzzle velocity at the probe charge, m/s. */
-  velocity: number;
+  /** Fraction of the charge burnt at the muzzle, 0 to 1, at the probe charge. */
+  burntFractionAtMuzzle: number;
+  /** Where burning finished, as a fraction of the barrel length; undefined when not burnt by the muzzle. */
+  burnoutFractionOfBarrel: number | undefined;
   /** Whether the simulated peak pressure is over the cartridge maximum. */
   overMax: boolean;
 }
 
+/** Burnt fraction at or above this counts as burnt to 100 % for ordering purposes. */
+const FULLY_BURNT = 0.999;
+
 /**
- * Items in decreasing velocity order: in-pressure items first (fastest first), over-maximum items
- * after, items without a velocity last, ties in their original order. The pressure gate outranks
- * speed — a faster powder over the maximum never jumps an in-pressure one.
+ * Items in 100 %-burn order: in-pressure items first, then those burnt to 100 % by the muzzle,
+ * with burnout decreasing from 100 % of the barrel (finishing closest to the muzzle first);
+ * candidates still burning at the muzzle follow, by decreasing burnt fraction. Items without
+ * burn facts go last, ties in their original order. The pressure gate outranks burn — a powder
+ * over the maximum never jumps an in-pressure one.
  */
-export function orderByVelocity<T>(items: readonly T[], infoFor: (item: T) => PowderOrderInfo | undefined): T[] {
+export function orderByBurnCompletion<T>(items: readonly T[], infoFor: (item: T) => PowderOrderInfo | undefined): T[] {
   return items
     .map((item, index) => ({ item, index, info: infoFor(item) }))
-    .sort((a, b) =>
-      (Number(b.info?.overMax === false) - Number(a.info?.overMax === false)) ||
-      (b.info?.velocity ?? -Infinity) - (a.info?.velocity ?? -Infinity) ||
-      a.index - b.index)
+    .sort((a, b) => {
+      if ((a.info?.overMax === false) !== (b.info?.overMax === false)) return a.info?.overMax === false ? -1 : 1;
+      if (a.info === undefined || b.info === undefined) return a.info === undefined ? (b.info === undefined ? a.index - b.index : 1) : -1;
+      const aFull = a.info.burntFractionAtMuzzle >= FULLY_BURNT;
+      const bFull = b.info.burntFractionAtMuzzle >= FULLY_BURNT;
+      if (aFull !== bFull) return aFull ? -1 : 1;
+      if (aFull) {
+        return (b.info.burnoutFractionOfBarrel ?? -Infinity) - (a.info.burnoutFractionOfBarrel ?? -Infinity) ||
+          b.info.burntFractionAtMuzzle - a.info.burntFractionAtMuzzle || a.index - b.index;
+      }
+      return b.info.burntFractionAtMuzzle - a.info.burntFractionAtMuzzle || a.index - b.index;
+    })
     .map(({ item }) => item);
 }
 
@@ -184,16 +200,16 @@ export function recommend(request: RecommendationRequest): Recommendation {
     };
     candidates.push({ ...candidate, score: scoreCandidate(candidate) });
   }
-  // Decreasing velocity, in-pressure first: the pressure gate outranks speed.
-  candidates.sort((a, b) =>
-    Number(b.headroom >= 0) - Number(a.headroom >= 0) ||
-    b.velocity - a.velocity ||
-    b.burntFractionAtMuzzle - a.burntFractionAtMuzzle ||
-    b.score - a.score);
+  // 100 % burn first, burnout decreasing from 100 % of the barrel; in-pressure first.
+  const ordered = orderByBurnCompletion(candidates, (candidate) => ({
+    burntFractionAtMuzzle: candidate.burntFractionAtMuzzle,
+    burnoutFractionOfBarrel: candidate.burnoutFractionOfBarrel,
+    overMax: candidate.headroom < 0,
+  }));
   const primerType = primerTypeFor(caliber.name);
   const primers = stock
     .filter((item) => item.kind === 'primer')
     .map((item) => ({ item, matchesType: primerType !== undefined && item.primerType === primerType }))
     .sort((a, b) => Number(b.matchesType) - Number(a.matchesType) || b.item.quantity - a.item.quantity);
-  return { powders: candidates, primers, primerType, probeFill: PROBE_FILL };
+  return { powders: ordered, primers, primerType, probeFill: PROBE_FILL };
 }

@@ -82,6 +82,16 @@ describe('rankWithLlm', () => {
     expect(ranked?.map((item) => `${item.maker} ${item.product}`)).toEqual(['Norma N140', 'Hot Fast']);
   });
 
+  it('orders by 100 % burn with burnout decreasing from 100 % of the barrel, even if the service ranks an early burnout first', async () => {
+    const early = { ...candidate('Early', 'Fast'), burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.2 };
+    const late = { ...candidate('Late', 'Slow'), burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.95 };
+    const rec: Recommendation = { ...recommendation, powders: [early, late] };
+    const ranked = await rankWithLlm(settings, rec, reply({
+      ranking: [{ id: 'Early|Fast', reason: 'Fastest.' }, { id: 'Late|Slow', reason: 'Burns to the muzzle.' }],
+    }));
+    expect(ranked?.map((item) => `${item.maker} ${item.product}`)).toEqual(['Late Slow', 'Early Fast']);
+  });
+
   it('sends the server proxy no key of its own: the proxy adds the upstream one', async () => {
     let seen: { url: string; init: RequestInit } | undefined;
     const fetchImpl = (async (url: string, init: RequestInit) => {
