@@ -7,3 +7,5 @@ tools/data/firearms/.*/
 
 # TypeScript build state, written by `tsc -b`.
 tsconfig.tsbuildinfo
+__pycache__/
+*.pyc
