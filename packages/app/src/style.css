@@ -513,6 +513,11 @@ code {
 }
 
 /* Powder suggestions list many candidates: keep the type small so more fit on screen. */
+dialog.recommendation-dialog {
+  width: min(62rem, calc(100vw - 2rem));
+  max-width: none;
+}
+
 .recommendation-table {
   font-size: 0.82rem;
 }
@@ -520,6 +525,17 @@ code {
 .recommendation-table th,
 .recommendation-table td {
   padding: 0.1rem 0.5rem;
+}
+
+.recommendation-table th:first-child,
+.recommendation-table td:first-child {
+  text-align: left;
+}
+
+/* The pick button must stay on one line, whatever the column width. */
+.recommendation-table td:last-child button {
+  white-space: nowrap;
+  padding: 0.25rem 0.5rem;
 }
 
 /* Application shell */
