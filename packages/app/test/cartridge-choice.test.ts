@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { communityComponents, grtComponents, type ComponentEntry } from '../src/state/components.ts';
-import { caliberChoices, calibersFromLoads, matchingCaliber } from '../src/state/cartridge-choice.ts';
+import { caliberChoices, calibersFromLoads, matchingCaliber, recommendationCaliberId } from '../src/state/cartridge-choice.ts';
 import { exampleLoad } from '../src/state/example-load.ts';
 
 const base = communityComponents().find((entry) => entry.kind === 'caliber')!;
@@ -46,6 +46,11 @@ describe('gun cartridge preselection', () => {
     expect(matchingCaliber('308 Win.', communityComponents())).toBeUndefined();
     expect(caliberChoices('308 Winchester', communityComponents())).toEqual(choices);
     expect(caliberChoices('7.62 NATO', communityComponents())).toEqual([]);
+    // The recommendation still needs a definition when matching is undecided: fall back to the first choice.
+    expect(recommendationCaliberId(undefined, '308 Win.', communityComponents())).toBe(choices[0]?.id);
+    expect(recommendationCaliberId('chosen', '308 Win.', communityComponents())).toBe('chosen');
+    expect(recommendationCaliberId(undefined, undefined, communityComponents())).toBeUndefined();
+    expect(recommendationCaliberId(undefined, '7.62 NATO', communityComponents())).toBeUndefined();
   });
   it('matches explicit 9x19/Luger synonyms, including imported parenthesized names', () => {
     const luger = entry('9 mm Luger');

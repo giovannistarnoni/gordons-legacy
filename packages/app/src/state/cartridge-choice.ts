@@ -65,6 +65,22 @@ export function caliberChoices(cartridge: string, entries: readonly ComponentEnt
   return [...distinct.values()];
 }
 
+/**
+ * The caliber the powder recommendation simulates with: the one chosen in the wizard, or — when a
+ * gun's named cartridge was accepted without choosing a definition (conflicting matches leave
+ * `matchingCaliber` undecided) — the first definition that names it. Without this, the propellant
+ * step of a gun-first load has no caliber and the AI button never appears.
+ */
+export function recommendationCaliberId(
+  selectedCaliberId: string | undefined,
+  gunCartridge: string | undefined,
+  entries: readonly ComponentEntry[],
+): string | undefined {
+  if (selectedCaliberId) return selectedCaliberId;
+  if (!gunCartridge) return undefined;
+  return (matchingCaliber(gunCartridge, entries) ?? caliberChoices(gunCartridge, entries)[0])?.id;
+}
+
 /** Prefer the most trusted origin's exact definition; conflicting matches leave the gun's named cartridge selected. */
 export function matchingCaliber(cartridge: string, entries: readonly ComponentEntry[]): CaliberEntry | undefined {
   const matches = caliberChoices(cartridge, entries);

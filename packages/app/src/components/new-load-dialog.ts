@@ -2,7 +2,7 @@ import type { Firearm } from '@gordons-legacy/formats';
 import { html, LitElement, nothing } from 'lit';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { originLabel, type ComponentEntry } from '../state/components.ts';
-import { caliberChoices, calibersFromLoads, matchingCaliber } from '../state/cartridge-choice.ts';
+import { caliberChoices, calibersFromLoads, matchingCaliber, recommendationCaliberId } from '../state/cartridge-choice.ts';
 import { firearmLabel } from '../state/firearms.ts';
 import { copyLoadInputs, type CloneSource } from '../state/load-copy.ts';
 import { caliberValues, createLoad, NEW_LOAD_FIELDS, type NewLoadValues } from '../state/new-load.ts';
@@ -128,7 +128,7 @@ export class NewLoadDialog extends LitElement {
           .entries=${this.choices}
           .stock=${this.stock}
           .engine=${this.context.engine}
-          .caliberId=${this.selected.caliber}
+          .caliberId=${this.recommendationCaliber()}
           .projectileId=${this.selected.projectile}
           .barrelLength=${this.recommendationBarrelLength()}
           .context=${this.context}
@@ -232,7 +232,7 @@ export class NewLoadDialog extends LitElement {
     const found = rows.filter((row) => matches(`${row.name} ${row.detail} ${row.origin}`));
     return html`
       ${this.summary()}
-      ${this.step === 'propellant' && this.selected.caliber && this.selected.projectile
+      ${this.step === 'propellant' && this.recommendationCaliber() && this.selected.projectile
         ? html`<p><button @click=${() => { this.recommendationOpen = true; }}>${t('recommendation.open')}</button></p>` : nothing}
       ${this.step === 'gun' ? html`<p class="note">${t('firearm.publishedNote')}</p>` : nothing}
       ${this.step === 'caliber' && (this.selected.caliber || this.gunCartridge)
@@ -379,6 +379,11 @@ export class NewLoadDialog extends LitElement {
       updated[field.name] = shown === undefined ? '' : String(Number(shown.toPrecision(12)));
     }
     this.values = updated;
+  }
+
+  /** The caliber the recommendation simulates with, resolving a gun's named cartridge when no definition was chosen. */
+  private recommendationCaliber(): string | undefined {
+    return recommendationCaliberId(this.selected.caliber, this.gunCartridge, this.choices);
   }
 
   /** The barrel length the recommendation simulates with: the gun's, or the value entered so far. */
