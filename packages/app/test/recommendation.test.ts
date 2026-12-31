@@ -6,27 +6,31 @@ import { orderByHeadroom, recommend } from '../src/state/recommendation.ts';
 import type { StockItem } from '../src/state/inventory.ts';
 
 const entries = communityComponents();
-const caliberEntry = entries.find((entry) => entry.kind === 'caliber')!;
 const projectileEntry = entries.find((entry) => entry.kind === 'projectile')!;
-if (caliberEntry.kind !== 'caliber' || projectileEntry.kind !== 'projectile') throw new Error('Missing fixture');
+if (projectileEntry.kind !== 'projectile') throw new Error('Missing fixture');
 const powders = entries.flatMap((entry) => (entry.kind === 'propellant' ? [entry.value] : []));
+// The burnout ≥ 85 % filter can empty a fixture caliber: use the first one that still yields candidates.
+const caliberEntry = entries.find((entry) => entry.kind === 'caliber'
+  && recommend({ caliber: entry.value, barrelLength: 0.61, projectile: projectileEntry.value, engine: grtTraditional, powders, stock: [] }).powders.length > 0)!;
+if (caliberEntry.kind !== 'caliber') throw new Error('Missing fixture');
 
 function stockItem(partial: Partial<StockItem> & Pick<StockItem, 'kind' | 'name' | 'quantity'>): StockItem {
   return { id: partial.name, updatedAt: '2026-12-31T00:00:00Z', ...partial };
 }
 
 describe('orderByHeadroom', () => {
-  it('orders by headroom ascending (closest to Pmax first), then burnout position, over-maximum and unscored last', () => {
-    const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }];
+  it('orders by headroom ascending to the whole percent (closest to Pmax first), then burnout decreasing from 110 % of the barrel, over-maximum and unscored last', () => {
+    const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }, { id: 'f' }];
     const info = new Map([
       ['a', { headroom: 0.2, burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.5, overMax: false }],
       ['b', { headroom: -0.1, burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.9, overMax: true }],
-      ['c', { headroom: 0.05, burntFractionAtMuzzle: 0.92, burnoutFractionOfBarrel: 0.8, overMax: false }],
-      ['d', { headroom: 0.05, burntFractionAtMuzzle: 0.85, burnoutFractionOfBarrel: undefined, overMax: false }],
+      ['c', { headroom: 0.054, burntFractionAtMuzzle: 0.92, burnoutFractionOfBarrel: 0.8, overMax: false }],
+      ['d', { headroom: 0.051, burntFractionAtMuzzle: 0.85, burnoutFractionOfBarrel: undefined, overMax: false }],
+      ['f', { headroom: 0.051, burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.2, overMax: false }],
     ]);
     expect(orderByHeadroom(items, (item) => info.get(item.id)).map((item) => item.id))
-      .toEqual(['d', 'c', 'a', 'b', 'e']);
-    expect(items.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
+      .toEqual(['d', 'c', 'f', 'a', 'b', 'e']);
+    expect(items.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
   });
 });
 
@@ -97,9 +101,13 @@ describe('recommend', () => {
         }
       }
     }
-    // Headroom at the maximum dose ascending (closest to Pmax first).
-    const headrooms = result.powders.map((candidate) => candidate.headroom);
+    // Headroom at the maximum dose ascending to the whole percent (closest to Pmax first).
+    const headrooms = result.powders.map((candidate) => Math.round(candidate.headroom * 100));
     expect(headrooms).toEqual([...headrooms].sort((a, b) => a - b));
+    // Burnout before 85 % of the barrel is excluded; still burning at the muzzle stays.
+    for (const candidate of result.powders) {
+      if (candidate.burnoutFractionOfBarrel !== undefined) expect(candidate.burnoutFractionOfBarrel).toBeGreaterThanOrEqual(0.85);
+    }
     const stocked = result.powders.find((candidate) => candidate.maker === first.maker && candidate.product === first.product);
     expect(stocked?.inStock).toBe(true);
   });
