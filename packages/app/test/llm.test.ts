@@ -7,7 +7,8 @@ const settings: LlmSettings = { endpoint: 'https://example.test/v1/', model: 'te
 function candidate(maker: string, product: string): PowderCandidate {
   return {
     maker, product, propellant: { maker, product } as PowderCandidate['propellant'],
-    chargeMass: 0.003, velocity: 800, maxPressure: 3e8, headroom: 0.2, hasFit: true, inStock: true, score: 90,
+    chargeMass: 0.003, velocity: 800, maxPressure: 3e8, headroom: 0.2,
+    burntFractionAtMuzzle: 0.99, burnoutFractionOfBarrel: 0.95, hasFit: true, inStock: true, score: 90,
   };
 }
 
@@ -70,6 +71,15 @@ describe('rankWithLlm', () => {
     expect(ranked?.map((item) => `${item.maker} ${item.product}`)).toEqual(['Norma N140', 'Hodgdon H4350']);
     expect(ranked?.[0]?.reason).toBe('Fitted and in stock.');
     expect(ranked?.[1]?.reason).toBeUndefined();
+  });
+
+  it('keeps an over-maximum candidate below in-pressure ones, even if the service ranks it first', async () => {
+    const hot = { ...candidate('Hot', 'Fast'), headroom: -0.1, burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.9 };
+    const rec: Recommendation = { ...recommendation, powders: [hot, candidate('Norma', 'N140')] };
+    const ranked = await rankWithLlm(settings, rec, reply({
+      ranking: [{ id: 'Hot|Fast', reason: 'Fastest.' }, { id: 'Norma|N140', reason: 'In pressure.' }],
+    }));
+    expect(ranked?.map((item) => `${item.maker} ${item.product}`)).toEqual(['Norma N140', 'Hot Fast']);
   });
 
   it('sends the server proxy no key of its own: the proxy adds the upstream one', async () => {

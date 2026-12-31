@@ -64,11 +64,11 @@ export interface LlmRankedCandidate extends PowderCandidate {
 }
 
 const SYSTEM_PROMPT = [
-  'You rank smokeless powders for a handloader, from simulation data computed locally.',
-  'You are given a list of candidate powders, each with a simulated velocity and peak pressure at a probe charge, pressure headroom, whether a validated powder fit exists, and whether the powder is in stock.',
+  'You rank smokeless powders for a handloader, from simulation data computed locally at one probe charge for all candidates.',
+  'Each candidate carries: simulated velocity and peak pressure, pressure headroom (negative means over the cartridge maximum), the fraction of the charge burnt at the muzzle, where burning finished as a fraction of the barrel length (null when not burnt by the muzzle), whether a validated powder fit exists, and whether the powder is in stock.',
   'Return ONLY a JSON object: {"ranking": [{"id": "<maker>|<product>", "reason": "<one short line>"}]}.',
-  'Order the candidates from most to least suitable for a first, low-pressure starting point. Prefer candidates with a validated fit, in stock, and with positive pressure headroom.',
-  'Never invent a candidate, a charge, or a pressure. Never recommend a charge to load: these are starting points to verify against published manufacturer data. Do not include any text outside the JSON.',
+  'Order from most to least suitable, by these criteria in order. 1) Pressure is a hard gate: never rank a candidate over the cartridge maximum above an in-pressure one. 2) Burn completion: prefer charge burnt (nearly) fully just before the muzzle — burnt fraction near 1 with burnout in the last part of the barrel. Burning out far earlier wastes expansion; charge still burning at the muzzle is too slow for this charge and barrel. 3) Prefer a validated fit and stock. 4) Then velocity and comfortable headroom.',
+  'Burn completion is measured at the shared probe charge, so it compares powders for this cartridge and barrel, not final loads. Never invent a candidate, a charge, or a pressure. Never recommend a charge to load: these are starting points to verify against published manufacturer data. Do not include any text outside the JSON.',
 ].join(' ');
 
 /** Asks the service to order the candidates; undefined when unconfigured or the answer cannot be trusted. */
@@ -85,6 +85,9 @@ export async function rankWithLlm(
       velocity: Math.round(candidate.velocity * 10) / 10,
       maxPressure: Math.round(candidate.maxPressure / 1e5),
       headroom: Math.round(candidate.headroom * 1000) / 1000,
+      burntAtMuzzle: Math.round(candidate.burntFractionAtMuzzle * 1000) / 1000,
+      burnoutAtBarrel: candidate.burnoutFractionOfBarrel === undefined ? null : Math.round(candidate.burnoutFractionOfBarrel * 1000) / 1000,
+      overMax: candidate.headroom < 0,
       hasFit: candidate.hasFit,
       inStock: candidate.inStock,
     })),
@@ -141,5 +144,8 @@ export async function rankWithLlm(
   }
   if (ranked.length === 0) return undefined;
   // Candidates the service omitted keep their local order after the ones it ranked.
-  return [...ranked, ...recommendation.powders.filter((candidate) => !seen.has(id(candidate)))];
+  const combined = [...ranked, ...recommendation.powders.filter((candidate) => !seen.has(id(candidate)))];
+  // The pressure gate is not negotiable, even if the service ignored it: in-pressure candidates
+  // first (in the order given), over-maximum ones after, whatever the service returned.
+  return [...combined.filter((candidate) => candidate.headroom >= 0), ...combined.filter((candidate) => candidate.headroom < 0)];
 }

@@ -139,6 +139,7 @@ export class RecommendationDialog extends LitElement {
             : html`<table class="data-table">
                 <thead><tr><th>${t('group.propellant')}</th><th class="number">${t('results.velocity')}</th>
                   <th class="number">${t('results.peakPressure')}</th><th class="number">${t('recommendation.headroom')}</th>
+                  <th class="number">${t('recommendation.burntAtMuzzle')}</th>
                   <th>${t('recommendation.fit')}</th><th>${t('recommendation.inStock')}</th><th></th></tr></thead>
                 <tbody>${powders.map((candidate) => html`<tr>
                   <td>${candidate.maker} ${candidate.product}
@@ -146,6 +147,9 @@ export class RecommendationDialog extends LitElement {
                   <td class="number">${quantity(candidate.velocity, 'velocity')}</td>
                   <td class="number">${quantity(candidate.maxPressure, 'pressure')}</td>
                   <td class="number">${Math.round(candidate.headroom * 100)} %</td>
+                  <td class="number">${Math.round(candidate.burntFractionAtMuzzle * 100)} %<br><small>${candidate.burnoutFractionOfBarrel === undefined
+                    ? t('recommendation.notBurntByMuzzle')
+                    : t('recommendation.burnoutAt', { share: String(Math.round(candidate.burnoutFractionOfBarrel * 100)) })}</small></td>
                   <td>${candidate.hasFit ? t('recommendation.yes') : t('recommendation.no')}</td>
                   <td>${candidate.inStock ? t('recommendation.yes') : t('recommendation.no')}</td>
                   <td><button @click=${() => this.pick(candidate)}>${t('recommendation.use')}</button></td>

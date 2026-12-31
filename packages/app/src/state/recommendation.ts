@@ -10,10 +10,13 @@ import { primerTypeFor } from './primer-types.ts';
  *
  * Every candidate powder is simulated at a probe charge — 65 % of the case volume filled by bulk
  * density — with the engine the user selected, and scored on what the simulation and the shelf can
- * say: a validated powder fit, stock enough for a hundred rounds, and a peak pressure inside the
- * cartridge maximum. The ranking is the fallback when no AI service is configured or answers, and the
- * numbers an AI service is given to order: it never sees a charge it could invent, and the draft it
- * leads to still carries the probe charge as a starting point, not a recommendation to load.
+ * say: pressure inside the cartridge maximum (a gate, never traded away), burn completion just
+ * before the muzzle at that probe charge, a validated powder fit, and stock enough for a hundred
+ * rounds. The ranking is the fallback when no AI service is configured or answers, and the numbers
+ * an AI service is given to order: it never sees a charge it could invent, and the draft it leads
+ * to still carries the probe charge as a starting point, not a recommendation to load. Burn
+ * completion belongs to powder, charge and barrel together, so the probe charge makes it a
+ * comparison between powders for this cartridge, not a promise about a final load.
  */
 
 /** Probe charge fill: 65 % of the case volume, by the powder's bulk density. */
@@ -35,6 +38,10 @@ export interface PowderCandidate {
   maxPressure: number;
   /** (Cartridge maximum − simulated peak) / cartridge maximum. Negative: over the maximum. */
   headroom: number;
+  /** Fraction of the charge burnt when the projectile leaves the muzzle, 0 to 1, at the probe charge. */
+  burntFractionAtMuzzle: number;
+  /** Where burning finished, as a fraction of the barrel length; undefined when not burnt by the muzzle. */
+  burnoutFractionOfBarrel: number | undefined;
   /** Whether a bundled powder fit covers this powder. */
   hasFit: boolean;
   /** Whether the shelf holds this powder (by model, then by name) enough for a hundred rounds. */
@@ -103,13 +110,26 @@ function stockForPowder(propellant: Propellant, stock: readonly StockItem[]): St
   return stock.find((item) => item.kind === 'powder' && key(item.name) === wanted);
 }
 
+/**
+ * Local score, highest first. Pressure is a gate, not a trade-off: a candidate over the cartridge
+ * maximum at the probe charge ranks below every in-pressure one, whatever its fit or stock.
+ * Next comes burn completion at the probe charge — burnt (nearly) fully just before the muzzle is
+ * the useful end of the barrel; burning out far earlier wastes expansion, and charge still burning
+ * at the muzzle means the powder is too slow for this charge and barrel. Fit and stock decide
+ * between candidates that are otherwise alike.
+ */
 function scoreCandidate(candidate: Omit<PowderCandidate, 'score'>): number {
+  if (candidate.headroom < 0) return -100 + (candidate.hasFit ? 25 : 0) + (candidate.inStock ? 15 : 0);
   let score = 50;
+  if (candidate.burntFractionAtMuzzle >= 0.98 && candidate.burnoutFractionOfBarrel !== undefined && candidate.burnoutFractionOfBarrel >= 0.85) score += 30;
+  else if (candidate.burntFractionAtMuzzle >= 0.95) score += 20;
+  else if (candidate.burntFractionAtMuzzle >= 0.9) score += 10;
+  else if (candidate.burntFractionAtMuzzle < 0.75) score -= 20;
+  if (candidate.burnoutFractionOfBarrel !== undefined && candidate.burnoutFractionOfBarrel < 0.6) score -= 10;
+  if (candidate.headroom >= 0.1 && candidate.headroom <= 0.4) score += 10;
+  else if (candidate.headroom > 0.5) score -= 5;
   if (candidate.hasFit) score += 25;
   if (candidate.inStock) score += 15;
-  if (candidate.headroom < 0) score -= 30;
-  else if (candidate.headroom >= 0.1 && candidate.headroom <= 0.4) score += 10;
-  else if (candidate.headroom > 0.5) score -= 5;
   return score;
 }
 
@@ -144,12 +164,14 @@ export function recommend(request: RecommendationRequest): Recommendation {
       velocity: simulated.simulation.muzzleVelocity,
       maxPressure: simulated.simulation.maxPressure,
       headroom: (caliber.maxPressure - simulated.simulation.maxPressure) / caliber.maxPressure,
+      burntFractionAtMuzzle: simulated.simulation.burntFractionAtMuzzle,
+      burnoutFractionOfBarrel: simulated.simulation.burnout === undefined ? undefined : simulated.simulation.burnout.travel / barrelLength,
       hasFit: powderFitFor(propellant.maker, propellant.product) !== undefined,
       inStock: item !== undefined && item.quantity >= ROUNDS_FOR_STOCK * chargeMass,
     };
     candidates.push({ ...candidate, score: scoreCandidate(candidate) });
   }
-  candidates.sort((a, b) => b.score - a.score || b.velocity - a.velocity);
+  candidates.sort((a, b) => b.score - a.score || b.burntFractionAtMuzzle - a.burntFractionAtMuzzle || b.velocity - a.velocity);
   const primerType = primerTypeFor(caliber.name);
   const primers = stock
     .filter((item) => item.kind === 'primer')

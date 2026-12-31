@@ -47,7 +47,19 @@ describe('recommend', () => {
       expect(candidate.velocity).toBeGreaterThan(0);
       expect(candidate.maxPressure).toBeGreaterThan(0);
       expect(candidate.headroom).toBeCloseTo((caliberEntry.value.maxPressure - candidate.maxPressure) / caliberEntry.value.maxPressure, 12);
-      expect(candidate.score).toBeGreaterThan(0);
+      expect(candidate.burntFractionAtMuzzle).toBeGreaterThanOrEqual(0);
+      expect(candidate.burntFractionAtMuzzle).toBeLessThanOrEqual(1);
+      if (candidate.burnoutFractionOfBarrel !== undefined) {
+        expect(candidate.burnoutFractionOfBarrel).toBeGreaterThan(0);
+        expect(candidate.burnoutFractionOfBarrel).toBeLessThanOrEqual(1);
+      }
+    }
+    // Pressure is a gate: an over-maximum candidate scores below every in-pressure one.
+    const overMax = result.powders.filter((candidate) => candidate.headroom < 0);
+    const inPressure = result.powders.filter((candidate) => candidate.headroom >= 0);
+    if (overMax.length > 0 && inPressure.length > 0) {
+      expect(Math.max(...overMax.map((candidate) => candidate.score)))
+        .toBeLessThan(Math.min(...inPressure.map((candidate) => candidate.score)));
     }
     const scores = result.powders.map((candidate) => candidate.score);
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
