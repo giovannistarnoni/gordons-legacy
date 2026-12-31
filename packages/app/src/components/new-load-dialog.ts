@@ -6,7 +6,7 @@ import { caliberChoices, calibersFromLoads, compatibleProjectiles, matchingCalib
 import { firearmLabel } from '../state/firearms.ts';
 import { copyLoadInputs, type CloneSource } from '../state/load-copy.ts';
 import { caliberValues, createLoad, NEW_LOAD_FIELDS, type NewLoadValues } from '../state/new-load.ts';
-import { orderByBurnCompletion, recommend, type PowderOrderInfo } from '../state/recommendation.ts';
+import { orderByHeadroom, recommend, type PowderOrderInfo } from '../state/recommendation.ts';
 import { displayUnit, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
 import './recommendation-dialog.ts';
@@ -249,7 +249,7 @@ export class NewLoadDialog extends LitElement {
     // cannot be simulated stay last.
     if (this.step === 'propellant') {
       const info = this.powderOrderInfo();
-      found = orderByBurnCompletion(found, (row) => info.get(row.id));
+      found = orderByHeadroom(found, (row) => info.get(row.id));
     }
     return html`
       ${this.summary()}
@@ -442,6 +442,7 @@ export class NewLoadDialog extends LitElement {
     for (const candidate of ranked.powders) {
       const entry = this.choices.find((entry) => entry.kind === 'propellant' && entry.value === candidate.propellant);
       if (entry) info.set(entry.id, {
+        headroom: candidate.headroom,
         burntFractionAtMuzzle: candidate.burntFractionAtMuzzle,
         burnoutFractionOfBarrel: candidate.burnoutFractionOfBarrel,
         overMax: false,

@@ -512,6 +512,16 @@ code {
   font-weight: 500;
 }
 
+/* Powder suggestions list many candidates: keep the type small so more fit on screen. */
+.recommendation-table {
+  font-size: 0.82rem;
+}
+
+.recommendation-table th,
+.recommendation-table td {
+  padding: 0.1rem 0.5rem;
+}
+
 /* Application shell */
 
 gl-app { display: flex; flex-direction: column; min-height: 100dvh; }

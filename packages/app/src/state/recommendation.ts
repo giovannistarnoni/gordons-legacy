@@ -11,8 +11,9 @@ import { primerTypeFor } from './primer-types.ts';
  * Every candidate powder is simulated at a probe charge — 110 % of the free space at maximum
  * overall length, filled by bulk density — with the engine the user selected, and scored on what the simulation and the shelf can
  * say: burn completion just before the muzzle at that probe charge, a validated powder fit, and
- * stock enough for a hundred rounds — and the candidates are ordered by burnout position from
- * beyond the muzzle (110 % of the barrel) decreasing. Candidates burnt below 90 % by the muzzle
+ * stock enough for a hundred rounds — and the candidates are ordered by headroom at the
+ * maximum dose, ascending (closest to the cartridge maximum first), then by burnout position
+ * from beyond the muzzle (110 % of the barrel) decreasing. Candidates burnt below 90 % by the muzzle
  * at the probe charge are discarded outright. For each remaining candidate the largest charge
  * simulated at or under the cartridge's standard pressure is then found by bisection, capped at
  * 100 % of the free space at the cartridge's maximum overall length (case capacity minus the
@@ -220,8 +221,10 @@ function scoreCandidate(candidate: Omit<PowderCandidate, 'score'>): number {
   return score;
 }
 
-/** The ordering facts for one powder: burn completion at the probe charge and the pressure gate. */
+/** The ordering facts for one powder: headroom at the maximum dose, burn completion at the probe charge, and the pressure gate. */
 export interface PowderOrderInfo {
+  /** (Cartridge maximum − simulated peak at the maximum dose) / cartridge maximum. */
+  headroom: number;
   /** Fraction of the charge burnt at the muzzle, 0 to 1, at the probe charge. */
   burntFractionAtMuzzle: number;
   /** Where burning finished, as a fraction of the barrel length; undefined when not burnt by the muzzle. */
@@ -243,20 +246,19 @@ function burnoutPosition(info: PowderOrderInfo): number {
 }
 
 /**
- * Items in burnout-position order, starting from 110 % of the barrel and decreasing: in-pressure
- * items first, then candidates still burning at the muzzle (burnout beyond the barrel) by
- * decreasing burnt fraction, then candidates burnt by the muzzle by decreasing burnout position
- * (finishing closest to the muzzle first). Items without burn facts go last, ties in their
- * original order. The pressure gate outranks burn — a powder over the maximum never jumps an
- * in-pressure one.
+ * Items by headroom at the maximum dose, ascending — closest to the cartridge maximum first —
+ * then by burnout position from beyond the muzzle (110 % of the barrel) decreasing. Items
+ * without facts go last, ties in their original order. The pressure gate outranks both: an
+ * over-maximum item never jumps an in-pressure one, whatever its headroom.
  */
-export function orderByBurnCompletion<T>(items: readonly T[], infoFor: (item: T) => PowderOrderInfo | undefined): T[] {
+export function orderByHeadroom<T>(items: readonly T[], infoFor: (item: T) => PowderOrderInfo | undefined): T[] {
   return items
     .map((item, index) => ({ item, index, info: infoFor(item) }))
     .sort((a, b) => {
       if ((a.info?.overMax === false) !== (b.info?.overMax === false)) return a.info?.overMax === false ? -1 : 1;
       if (a.info === undefined || b.info === undefined) return a.info === undefined ? (b.info === undefined ? a.index - b.index : 1) : -1;
-      return burnoutPosition(b.info) - burnoutPosition(a.info) ||
+      return a.info.headroom - b.info.headroom ||
+        burnoutPosition(b.info) - burnoutPosition(a.info) ||
         b.info.burntFractionAtMuzzle - a.info.burntFractionAtMuzzle || a.index - b.index;
     })
     .map(({ item }) => item);
@@ -279,7 +281,7 @@ export function recommend(request: RecommendationRequest): Recommendation {
     if (maxChargeMass === undefined) continue;
     // Velocity and pressure are shown at the maximum dose, never at the probe: by
     // construction the peak stays at or under the standard, so no candidate displays
-    // a pressure over Pmax. Burn facts stay at the probe, which orders the list.
+    // a pressure over Pmax. Burn facts stay at the probe, as the second ordering key.
     const atMax = simulateCharge(caliber, projectile, propellant, barrelLength, engine, maxChargeMass);
     if (atMax === undefined) continue;
     const item = stockForPowder(propellant, stock);
@@ -299,8 +301,9 @@ export function recommend(request: RecommendationRequest): Recommendation {
     };
     candidates.push({ ...candidate, score: scoreCandidate(candidate) });
   }
-  // Burnout position from beyond the muzzle (110 % of the barrel) decreasing.
-  const ordered = orderByBurnCompletion(candidates, (candidate) => ({
+  // Headroom at the maximum dose ascending (closest to Pmax first), then burnout position.
+  const ordered = orderByHeadroom(candidates, (candidate) => ({
+    headroom: candidate.headroom,
     burntFractionAtMuzzle: candidate.burntFractionAtMuzzle,
     burnoutFractionOfBarrel: candidate.burnoutFractionOfBarrel,
     overMax: false,

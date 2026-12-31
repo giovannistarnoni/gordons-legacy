@@ -137,7 +137,7 @@ export class RecommendationDialog extends LitElement {
           ${this.aiFailed ? html`<p class="warning" role="status">${t('recommendation.aiFailed')}</p>` : nothing}
           ${powders.length === 0
             ? html`<p class="empty-message">${t('recommendation.noPowders')}</p>`
-            : html`<table class="data-table">
+            : html`<table class="data-table recommendation-table">
                 <thead><tr><th>${t('group.propellant')}</th><th class="number">${t('recommendation.maxDose')}</th>
                   <th class="number">${t('results.velocity')}</th>
                   <th class="number">${t('results.peakPressure')}</th><th class="number">${t('recommendation.headroom')}</th>

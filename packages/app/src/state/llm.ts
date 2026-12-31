@@ -1,4 +1,4 @@
-import { orderByBurnCompletion, type PowderCandidate, type Recommendation } from './recommendation.ts';
+import { orderByHeadroom, type PowderCandidate, type Recommendation } from './recommendation.ts';
 
 /**
  * The optional AI service that orders powder candidates. It is an OpenAI-compatible chat endpoint,
@@ -67,7 +67,7 @@ const SYSTEM_PROMPT = [
   'You rank smokeless powders for a handloader, from simulation data computed locally at one probe charge for all candidates.',
   'Each candidate carries: simulated velocity and peak pressure at the maximum dose (never over the cartridge maximum), pressure headroom at that dose, the fraction of the charge burnt at the muzzle and where burning finished as a fraction of the barrel length (null when not burnt by the muzzle) at a shared probe charge, whether a validated powder fit exists, whether the powder is in stock, and the maximum dose in grams: the largest charge simulated at or under the cartridge standard pressure and fitting in the free space at maximum overall length.',
   'Return ONLY a JSON object: {"ranking": [{"id": "<maker>|<product>", "reason": "<one short line>"}]}.',
-  'Order from most to least suitable, by these criteria in order. 1) Pressure is a hard gate: never rank a candidate over the cartridge maximum above an in-pressure one. 2) Burnout position, starting from beyond the muzzle (110 % of the barrel) and decreasing: candidates still burning at the muzzle (burnout beyond 100 % of the barrel, just outside it) come first, by decreasing burnt fraction at the muzzle; then candidates burnt by the muzzle, by decreasing burnout position (finishing closest to the muzzle first). Burning out far earlier wastes expansion. 3) Then a validated fit, stock, velocity, and comfortable headroom.',
+  'Order from most to least suitable, by these criteria in order. 1) Pressure is a hard gate: never rank a candidate over the cartridge maximum above an in-pressure one. 2) Headroom at the maximum dose, ascending: closest to the cartridge maximum first. 3) Burnout position, starting from beyond the muzzle (110 % of the barrel) and decreasing: candidates still burning at the muzzle (burnout beyond 100 % of the barrel, just outside it) come first, by decreasing burnt fraction at the muzzle; then candidates burnt by the muzzle, by decreasing burnout position (finishing closest to the muzzle first). Burning out far earlier wastes expansion. 4) Then a validated fit, stock, and velocity.',
   'Burn completion is measured at the shared probe charge, so it compares powders for this cartridge and barrel, not final loads. Never invent a candidate, a charge, or a pressure. Never recommend a charge to load: these are starting points to verify against published manufacturer data. Do not include any text outside the JSON.',
 ].join(' ');
 
@@ -146,10 +146,10 @@ export async function rankWithLlm(
   if (ranked.length === 0) return undefined;
   // Candidates the service omitted keep their local order after the ones it ranked.
   const combined = [...ranked, ...recommendation.powders.filter((candidate) => !seen.has(id(candidate)))];
-  // The final order is burnout position from beyond the muzzle decreasing, inside the
-  // pressure gate, whatever the service returned; ties keep the order given (the service's,
-  // then local).
-  return orderByBurnCompletion(combined, (candidate) => ({
+  // The final order is headroom ascending, then burnout position, inside the pressure
+  // gate, whatever the service returned; ties keep the order given (the service's, then local).
+  return orderByHeadroom(combined, (candidate) => ({
+    headroom: candidate.headroom,
     burntFractionAtMuzzle: candidate.burntFractionAtMuzzle,
     burnoutFractionOfBarrel: candidate.burnoutFractionOfBarrel,
     overMax: candidate.headroom < 0,

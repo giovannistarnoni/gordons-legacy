@@ -2,7 +2,7 @@ import { grtTraditional } from '@gordons-legacy/engine';
 import { describe, expect, it } from 'vitest';
 import { communityComponents } from '../src/state/components.ts';
 import { createLoad } from '../src/state/new-load.ts';
-import { orderByBurnCompletion, recommend } from '../src/state/recommendation.ts';
+import { orderByHeadroom, recommend } from '../src/state/recommendation.ts';
 import type { StockItem } from '../src/state/inventory.ts';
 
 const entries = communityComponents();
@@ -15,16 +15,16 @@ function stockItem(partial: Partial<StockItem> & Pick<StockItem, 'kind' | 'name'
   return { id: partial.name, updatedAt: '2026-12-31T00:00:00Z', ...partial };
 }
 
-describe('orderByBurnCompletion', () => {
-  it('puts still-burning (burnout beyond the barrel) in-pressure items first, then in-barrel burnout decreasing, over-maximum and unscored last', () => {
+describe('orderByHeadroom', () => {
+  it('orders by headroom ascending (closest to Pmax first), then burnout position, over-maximum and unscored last', () => {
     const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }];
     const info = new Map([
-      ['a', { burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.5, overMax: false }],
-      ['b', { burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.9, overMax: true }],
-      ['c', { burntFractionAtMuzzle: 0.92, burnoutFractionOfBarrel: 0.8, overMax: false }],
-      ['d', { burntFractionAtMuzzle: 0.85, burnoutFractionOfBarrel: undefined, overMax: false }],
+      ['a', { headroom: 0.2, burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.5, overMax: false }],
+      ['b', { headroom: -0.1, burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.9, overMax: true }],
+      ['c', { headroom: 0.05, burntFractionAtMuzzle: 0.92, burnoutFractionOfBarrel: 0.8, overMax: false }],
+      ['d', { headroom: 0.05, burntFractionAtMuzzle: 0.85, burnoutFractionOfBarrel: undefined, overMax: false }],
     ]);
-    expect(orderByBurnCompletion(items, (item) => info.get(item.id)).map((item) => item.id))
+    expect(orderByHeadroom(items, (item) => info.get(item.id)).map((item) => item.id))
       .toEqual(['d', 'c', 'a', 'b', 'e']);
     expect(items.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
@@ -97,9 +97,9 @@ describe('recommend', () => {
         }
       }
     }
-    // Burnout position from beyond the muzzle decreasing.
-    const positions = result.powders.map((candidate) => candidate.burnoutFractionOfBarrel ?? 1 + candidate.burntFractionAtMuzzle);
-    expect(positions).toEqual([...positions].sort((a, b) => b - a));
+    // Headroom at the maximum dose ascending (closest to Pmax first).
+    const headrooms = result.powders.map((candidate) => candidate.headroom);
+    expect(headrooms).toEqual([...headrooms].sort((a, b) => a - b));
     const stocked = result.powders.find((candidate) => candidate.maker === first.maker && candidate.product === first.product);
     expect(stocked?.inStock).toBe(true);
   });
