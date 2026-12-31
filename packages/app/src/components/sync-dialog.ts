@@ -6,6 +6,7 @@ import { decodeQr, nativeQrDetector } from '../sync/qr-decoder.ts';
 import { FrameCollector, framesOf, MAXIMUM_FRAMES } from '../sync/qr-frames.ts';
 import { encodeSync, receiveSync, type SyncResult } from '../sync/sync-payload.ts';
 import type { UiContext } from './context.ts';
+import { newUuid } from '../state/uuid.ts';
 
 /** Frames shown a second: slow enough for a phone's camera to read each, quick enough to finish soon. */
 const FRAMES_PER_SECOND = 5;
@@ -129,7 +130,7 @@ export class SyncDialog extends LitElement {
   private async send(generation: number): Promise<void> {
     const text = await encodeSync(this.library.entries, this.inventory.entries);
     if (generation !== this.generation) return;
-    this.frames = framesOf(text, crypto.randomUUID().slice(0, 8));
+    this.frames = framesOf(text, newUuid().slice(0, 8));
     this.frameCount = this.frames.length;
     if (this.frames.length > MAXIMUM_FRAMES) {
       this.problem = 'sync.tooLarge';

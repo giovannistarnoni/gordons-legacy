@@ -3,6 +3,7 @@ import type { RecordStore } from './indexed-db.ts';
 import type { LibraryEntry } from './library-storage.ts';
 import { EntryConflict, isRevision, newRevision } from './entry-revision.ts';
 import { storedReading } from './stored-reading.ts';
+import { newUuid } from './uuid.ts';
 
 /**
  * The user's guns (issue #24): described once, used by every load fired in them. They live beside the
@@ -60,7 +61,7 @@ export class FirearmLibrary {
    */
   async save(firearm: Firearm, target?: { id: string; revision?: string | undefined }): Promise<FirearmEntry> {
     await this.whenRead();
-    const entry: FirearmEntry = { id: target?.id ?? crypto.randomUUID(), firearm, updatedAt: new Date().toISOString(), revision: newRevision() };
+    const entry: FirearmEntry = { id: target?.id ?? newUuid(), firearm, updatedAt: new Date().toISOString(), revision: newRevision() };
     if (target === undefined) await this.storage.put(entry);
     else if (!(await this.storage.putIf(entry, (stored) => isRevision(stored, target.revision)))) {
       await this.refresh();

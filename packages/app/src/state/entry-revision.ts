@@ -6,8 +6,10 @@
  * saves can share a millisecond.
  */
 
+import { newUuid } from './uuid.ts';
+
 export function newRevision(): string {
-  return crypto.randomUUID();
+  return newUuid();
 }
 
 /** The revision of a stored record, read without trusting its shape; undefined for entries older than revisions. */

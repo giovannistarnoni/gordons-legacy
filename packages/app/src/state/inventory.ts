@@ -2,6 +2,7 @@ import type { Load } from '@gordons-legacy/formats';
 import type { RecordStore } from './indexed-db.ts';
 import { EntryConflict, isRevision, newRevision } from './entry-revision.ts';
 import { storedReading } from './stored-reading.ts';
+import { newUuid } from './uuid.ts';
 
 /**
  * The reloader's stock (issues #10 and #21): powders, primers, projectiles and cases, each with the
@@ -75,7 +76,7 @@ export class Inventory {
    */
   async save(item: Omit<StockItem, 'id' | 'updatedAt'> & { id?: string }): Promise<string> {
     await this.whenRead();
-    const entry: StockItem = { ...item, id: item.id ?? crypto.randomUUID(), updatedAt: this.now().toISOString(), revision: newRevision() };
+    const entry: StockItem = { ...item, id: item.id ?? newUuid(), updatedAt: this.now().toISOString(), revision: newRevision() };
     if (item.id === undefined) await this.storage.put(entry);
     else if (!(await this.storage.putIf(entry, (stored) => isRevision(stored, item.revision)))) await this.conflict(item.name);
     this.entries = [...this.entries.filter((candidate) => candidate.id !== entry.id), entry];

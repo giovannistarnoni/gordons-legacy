@@ -2,6 +2,7 @@ import { importGrtLoad, parseLoad, type Load } from '@gordons-legacy/formats';
 import type { LibraryEntry, LibraryStorage } from './library-storage.ts';
 import { EntryConflict, isRevision, newRevision } from './entry-revision.ts';
 import { storedReading } from './stored-reading.ts';
+import { newUuid } from './uuid.ts';
 
 export type { LibraryEntry } from './library-storage.ts';
 
@@ -143,7 +144,7 @@ export interface ImportOutcome {
 }
 
 function newId(): string {
-  return crypto.randomUUID();
+  return newUuid();
 }
 
 /**

@@ -13,6 +13,7 @@ import { cachedDocuments, DATA_REPOSITORY_URL, readDocument, synchronise, type C
 import community from '../data/community-components.json' with { type: 'json' };
 import grtCatalogue from '../data/grt-catalogue.json' with { type: 'json' };
 import type { RecordStore } from './indexed-db.ts';
+import { newUuid } from './uuid.ts';
 
 /** Where a component comes from, shown with it so that the user can judge it. */
 export interface ComponentSource {
@@ -213,15 +214,15 @@ export class ComponentLibrary {
     if (extension === '.propellant') {
       const result = importGrtPropellant(text);
       if (!result.ok) return result.issues.filter((issue) => issue.severity === 'error').map((issue) => issue.message);
-      added.push({ id: crypto.randomUUID(), kind: 'propellant', source, value: result.value });
+      added.push({ id: newUuid(), kind: 'propellant', source, value: result.value });
     } else if (extension === '.projectile') {
       const result = importGrtProjectiles(text);
       if (!result.ok) return result.issues.filter((issue) => issue.severity === 'error').map((issue) => issue.message);
-      for (const projectile of result.value) added.push({ id: crypto.randomUUID(), kind: 'projectile', source, value: projectile });
+      for (const projectile of result.value) added.push({ id: newUuid(), kind: 'projectile', source, value: projectile });
     } else if (extension === '.caliber') {
       const result = importGrtCaliber(text);
       if (!result.ok) return result.issues.filter((issue) => issue.severity === 'error').map((issue) => issue.message);
-      added.push({ id: crypto.randomUUID(), kind: 'caliber', source, value: result.value });
+      added.push({ id: newUuid(), kind: 'caliber', source, value: result.value });
     } else {
       return [`${name}: not a .propellant, .projectile or .caliber file`];
     }
@@ -235,7 +236,7 @@ export class ComponentLibrary {
   /** Keeps a caliber made or edited in the cartridge designer as one of the user's components. */
   async addCaliber(definition: CaliberDefinition): Promise<void> {
     const entry: ComponentEntry = {
-      id: crypto.randomUUID(),
+      id: newUuid(),
       kind: 'caliber',
       source: { origin: 'user', file: '', author: '', date: new Date().toISOString().slice(0, 10) },
       value: definition,
