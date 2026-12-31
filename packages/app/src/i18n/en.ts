@@ -20,7 +20,7 @@ export const en = {
   'documents.new': 'New load',
   'documents.clone': "Clone a load",
   'documents.guided': "Guided setup",
-  'documents.guidedHelp': "Start with a gun or cartridge, then choose a projectile and powder.",
+  'documents.guidedHelp': "Choose your gun first, then cartridge, projectile and powder. Go back to start from a cartridge instead.",
   'documents.fromGun': "Start from a gun",
   'documents.fromGunHelp': "Search your guns and the published database, then choose the cartridge.",
   'documents.fromCartridge': "Start from a cartridge",

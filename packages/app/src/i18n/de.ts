@@ -18,7 +18,7 @@ export const de: Messages = {
   'documents.new': 'Neue Laborierung',
   'documents.clone': "Ladung klonen",
   'documents.guided': "Geführte Erstellung",
-  'documents.guidedHelp': "Mit einer Waffe oder Patrone beginnen, dann Geschoss und Pulver wählen.",
+  'documents.guidedHelp': "Wählen Sie zuerst eine Waffe, dann Patrone, Geschoss und Pulver. Gehen Sie zurück, um stattdessen mit einer Patrone zu beginnen.",
   'documents.fromGun': "Mit einer Waffe beginnen",
   'documents.fromGunHelp': "Eigene Waffen und veröffentlichte Daten durchsuchen, dann die Patrone wählen.",
   'documents.fromCartridge': "Mit einer Patrone beginnen",

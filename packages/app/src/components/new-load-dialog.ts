@@ -160,7 +160,10 @@ export class NewLoadDialog extends LitElement {
       <p>${t('documents.newHelp')}</p>
       <div class="new-load-paths">
         ${this.path('documents.clone', 'documents.copyHelp', () => this.go('clone'))}
-        ${this.path('documents.guided', 'documents.guidedHelp', () => this.go('start-point'))}
+        ${this.path('documents.guided', 'documents.guidedHelp', () => {
+          this.go('gun');
+          this.dispatchEvent(new Event('load-firearms'));
+        })}
       </div>`;
     if (this.step === 'start-point') return html`<div class="new-load-paths">
       ${this.path('documents.fromGun', 'documents.fromGunHelp', () => {

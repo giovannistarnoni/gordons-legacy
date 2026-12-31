@@ -18,7 +18,7 @@ export const es: Messages = {
   'documents.new': 'Nueva carga',
   'documents.clone': "Clonar una carga",
   'documents.guided': "Creación guiada",
-  'documents.guidedHelp': "Empiece por un arma o cartucho y después elija un proyectil y una pólvora.",
+  'documents.guidedHelp': "Elija primero un arma y después cartucho, proyectil y pólvora. Vuelva atrás para empezar por un cartucho.",
   'documents.fromGun': "Empezar por un arma",
   'documents.fromGunHelp': "Busque entre sus armas y la base publicada, y después elija el cartucho.",
   'documents.fromCartridge': "Empezar por un cartucho",

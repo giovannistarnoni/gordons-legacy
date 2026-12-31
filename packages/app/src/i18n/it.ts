@@ -18,7 +18,7 @@ export const it: Messages = {
   'documents.new': 'Nuova ricarica',
   'documents.clone': "Clona una carica",
   'documents.guided': "Creazione guidata",
-  'documents.guidedHelp': "Inizia da un’arma o cartuccia, poi scegli un proiettile e una polvere.",
+  'documents.guidedHelp': "Scegli prima un’arma, poi cartuccia, proiettile e polvere. Torna indietro per partire invece da una cartuccia.",
   'documents.fromGun': "Inizia da un’arma",
   'documents.fromGunHelp': "Cerca tra le tue armi e i dati pubblicati, poi scegli la cartuccia.",
   'documents.fromCartridge': "Inizia da una cartuccia",

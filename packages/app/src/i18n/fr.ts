@@ -18,7 +18,7 @@ export const fr: Messages = {
   'documents.new': 'Nouveau chargement',
   'documents.clone': "Cloner un chargement",
   'documents.guided': "Création guidée",
-  'documents.guidedHelp': "Partez d’une arme ou d’une cartouche, puis choisissez une ogive et une poudre.",
+  'documents.guidedHelp': "Choisissez d’abord une arme, puis cartouche, ogive et poudre. Revenez en arrière pour commencer par une cartouche.",
   'documents.fromGun': "Partir d’une arme",
   'documents.fromGunHelp': "Recherchez parmi vos armes et la base publiée, puis choisissez la cartouche.",
   'documents.fromCartridge': "Partir d’une cartouche",
