@@ -61,6 +61,9 @@ describe('recommend', () => {
       expect(candidate.velocity).toBeGreaterThan(0);
       expect(candidate.maxPressure).toBeGreaterThan(0);
       expect(candidate.headroom).toBeCloseTo((caliberEntry.value.maxPressure - candidate.maxPressure) / caliberEntry.value.maxPressure, 12);
+      // Velocity and pressure are reported at the maximum dose, never over Pmax.
+      expect(candidate.maxPressure).toBeLessThanOrEqual(caliberEntry.value.maxPressure);
+      expect(candidate.headroom).toBeGreaterThanOrEqual(0);
       // Burnt below 90 % by the muzzle at the probe charge is discarded.
       expect(candidate.burntFractionAtMuzzle).toBeGreaterThanOrEqual(0.9);
       expect(candidate.burntFractionAtMuzzle).toBeLessThanOrEqual(1);
@@ -87,9 +90,12 @@ describe('recommend', () => {
       if (atMax.ok) {
         const simulated = grtTraditional.simulate(atMax.value);
         expect(simulated.ok).toBe(true);
-        if (simulated.ok) expect(simulated.simulation.maxPressure).toBeLessThanOrEqual(caliberEntry.value.maxPressure);
+        if (simulated.ok) {
+          expect(simulated.simulation.maxPressure).toBeLessThanOrEqual(caliberEntry.value.maxPressure);
+          expect(simulated.simulation.maxPressure).toBeCloseTo(candidate.maxPressure, 6);
+          expect(simulated.simulation.muzzleVelocity).toBeCloseTo(candidate.velocity, 6);
+        }
       }
-      if (candidate.headroom < 0) expect(candidate.maxChargeMass).toBeLessThan(candidate.chargeMass);
     }
     // Burnout position from beyond the muzzle decreasing.
     const positions = result.powders.map((candidate) => candidate.burnoutFractionOfBarrel ?? 1 + candidate.burntFractionAtMuzzle);

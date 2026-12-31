@@ -43,11 +43,11 @@ export interface PowderCandidate {
   chargeMass: number;
   /** Largest charge simulated at or under the cartridge's standard pressure, kg, fitting in the free space at maximum overall length. */
   maxChargeMass: number;
-  /** Simulated muzzle velocity at the probe charge, m/s. */
+  /** Simulated muzzle velocity at the maximum dose, m/s. */
   velocity: number;
-  /** Simulated peak pressure at the probe charge, Pa. */
+  /** Simulated peak pressure at the maximum dose, Pa; at or under the cartridge maximum. */
   maxPressure: number;
-  /** (Cartridge maximum − simulated peak) / cartridge maximum. Negative: over the maximum. */
+  /** (Cartridge maximum − simulated peak at the maximum dose) / cartridge maximum. */
   headroom: number;
   /** Fraction of the charge burnt when the projectile leaves the muzzle, 0 to 1, at the probe charge. */
   burntFractionAtMuzzle: number;
@@ -277,6 +277,11 @@ export function recommend(request: RecommendationRequest): Recommendation {
     // (not even a halved probe) never enters the ranking, whatever the probe showed.
     const maxChargeMass = maxChargeWithinPressure(caliber, projectile, propellant, barrelLength, engine, chargeMass, simulation.maxPressure);
     if (maxChargeMass === undefined) continue;
+    // Velocity and pressure are shown at the maximum dose, never at the probe: by
+    // construction the peak stays at or under the standard, so no candidate displays
+    // a pressure over Pmax. Burn facts stay at the probe, which orders the list.
+    const atMax = simulateCharge(caliber, projectile, propellant, barrelLength, engine, maxChargeMass);
+    if (atMax === undefined) continue;
     const item = stockForPowder(propellant, stock);
     const candidate = {
       maker: propellant.maker,
@@ -284,9 +289,9 @@ export function recommend(request: RecommendationRequest): Recommendation {
       propellant,
       chargeMass,
       maxChargeMass,
-      velocity: simulation.muzzleVelocity,
-      maxPressure: simulation.maxPressure,
-      headroom: (caliber.maxPressure - simulation.maxPressure) / caliber.maxPressure,
+      velocity: atMax.muzzleVelocity,
+      maxPressure: atMax.maxPressure,
+      headroom: (caliber.maxPressure - atMax.maxPressure) / caliber.maxPressure,
       burntFractionAtMuzzle: simulation.burntFractionAtMuzzle,
       burnoutFractionOfBarrel: simulation.burnout === undefined ? undefined : simulation.burnout.travel / barrelLength,
       hasFit: powderFitFor(propellant.maker, propellant.product) !== undefined,
