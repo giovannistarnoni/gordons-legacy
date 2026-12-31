@@ -119,7 +119,10 @@ function results(load: Load, inputs: ReturnType<typeof grtInputs>, biInput: Load
     recoil: gasRecoil,
     seatedBasePosition,
     curve: resample(result.curve, result.travel, inputs.projectileMass),
-    warnings: result.maxPressure < 2 * inputs.initialPressure * 1e5 ? ['pressure-too-low'] : [],
+    warnings: [
+      ...(result.maxPressure < 2 * inputs.initialPressure * 1e5 ? ['pressure-too-low' as const] : []),
+      ...(result.maxPressure > load.cartridge.maxPressure ? ['pressure-above-maximum' as const] : []),
+    ],
   };
 }
 

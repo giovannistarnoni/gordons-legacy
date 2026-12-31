@@ -13,6 +13,28 @@ const load = (grains: number): LoadInput => ({
   },
 });
 
+describe('burn-model validation', () => {
+  it('refuses a z2 at or past 1, a z1 at or past z2, and a negative Sebert factor', () => {
+    const bad = (patch: Partial<LoadInput['propellant']>, cartridgePatch: Partial<LoadInput['cartridge']> = {}) => {
+      const input = load(44);
+      Object.assign(input.propellant, patch);
+      Object.assign(input.cartridge, cartridgePatch);
+      return simulate(input);
+    };
+    expect(bad({ z2: 1 }).status).toBe('invalid-input');
+    expect(bad({ z1: 0.8, z2: 0.78 }).status).toBe('invalid-input');
+    expect(bad({}, { sebert: -0.1 }).status).toBe('invalid-input');
+    expect(simulate(load(44)).status).toBe('ok');
+  });
+
+  it('refuses a temperature correction that drives the vivacity to zero', () => {
+    const input = load(44);
+    // A negative hot coefficient at a high temperature: 1 + 0.0268 · tch · ΔT goes below zero.
+    Object.assign(input.propellant, { temperature: 120, tch: -100 });
+    expect(simulate(input).status).toBe('invalid-input');
+  });
+});
+
 describe('pressure exponent of the burn rate', () => {
   it('is 0.9 by default', () => {
     expect(simulate(load(44), withParams({ burnPressureExponent: 0.9 })).maxPressure).toBe(simulate(load(44), defaultParams).maxPressure);

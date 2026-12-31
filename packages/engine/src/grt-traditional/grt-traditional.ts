@@ -60,6 +60,7 @@ export const grtTraditional: Engine = {
 
     const warnings: SimulationWarning[] = [];
     if (peak.pressure < 2 * inputs.initialPressure) warnings.push('pressure-too-low');
+    if (peak.pressure * PASCALS_PER_BAR > load.cartridge.maxPressure) warnings.push('pressure-above-maximum');
 
     const simulation = {
       engine: 'grt-traditional',

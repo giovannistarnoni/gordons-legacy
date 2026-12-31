@@ -12,6 +12,32 @@ function load(): Load {
   return result.value;
 }
 
+describe('the peak-pressure warning', () => {
+  it('warns when the simulated peak exceeds the cartridge maximum, in both engines', () => {
+    const over = load();
+    // One pascal below the simulated peak: whatever the engines compute, it is over.
+    const peak = (engine: typeof grtTraditional) => {
+      const result = engine.simulate(load());
+      if (!result.ok) throw new Error('fixture did not simulate');
+      return result.simulation.maxPressure;
+    };
+    over.cartridge.maxPressure = peak(grtTraditional) - 1;
+    for (const engine of [grtTraditional, biVerified]) {
+      const result = engine.simulate(over);
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.simulation.warnings).toContain('pressure-above-maximum');
+    }
+  });
+
+  it('stays silent when the peak is under the published maximum', () => {
+    const under = load();
+    under.cartridge.maxPressure = 1e12;
+    const result = grtTraditional.simulate(under);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.simulation.warnings).not.toContain('pressure-above-maximum');
+  });
+});
+
 describe('the adapter to the solver input', () => {
   it('maps the load field by field, converting only the temperature', () => {
     const source = load();

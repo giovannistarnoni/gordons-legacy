@@ -560,10 +560,11 @@ export class AppShell extends LitElement {
       const saved = await this.saveDocument(id);
       if (saved) {
         this.openErrors = this.openErrors.filter((message) => message !== this.lastSaveError);
-        // The folder on the server is the archive of files: the saved load is written there too.
-        await this.archiveSavedDocument(id);
+        // The folder on the server is the archive of files: the saved load is written there too,
+        // as saved — the snapshot the library holds, not whatever the tab holds now.
+        await this.archiveSavedDocument(saved);
       }
-      return saved;
+      return saved !== undefined;
     } catch (error) {
       // Another tab's newer version is not overwritten (library.ts); the edits stay open here.
       this.lastSaveError = error instanceof EntryConflict
@@ -893,10 +894,8 @@ export class AppShell extends LitElement {
    * (archive-documents.ts). The library already holds it; a refused write only misses the folder's
    * copy, and the next save writes it again.
    */
-  private async archiveSavedDocument(id: number): Promise<void> {
-    const document = this.store.documents.find((candidate) => candidate.id === id);
-    if (!document) return;
-    if (await this.archiveLoad(document.name, document.load)) {
+  private async archiveSavedDocument(saved: { name: string; load: Load }): Promise<void> {
+    if (await this.archiveLoad(saved.name, saved.load)) {
       this.openErrors = this.openErrors.filter((message) => message !== this.lastArchiveError);
     } else {
       this.lastArchiveError = this.context.t('documents.archiveFailed');

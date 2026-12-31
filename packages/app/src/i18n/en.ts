@@ -358,6 +358,7 @@ export const en = {
   'compare.fittedNote': 'Loads marked fitted have a powder model fitted to a measured velocity; their predicted pressures are not validated by that fit.',
   'results.aboveMaximum': 'above the maximum',
   'warning.pressure-too-low': 'The pressure hardly rises above the initial pressure: GRT considers this result invalid.',
+  'warning.pressure-above-maximum': 'The simulated peak pressure exceeds the cartridge’s published maximum. A simulation, not a measurement: do not use it to choose or increase a charge.',
   'results.cannotSimulate': 'This load cannot be simulated: some inputs are outside the model.',
   'problem.not-a-number': 'missing or not a number',
   'problem.not-positive': 'must be above zero',

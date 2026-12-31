@@ -44,6 +44,16 @@ export function simulate(load: LoadInput, params: ModelParams = defaultParams): 
   if (!values.every((v) => Number.isFinite(v) && v > 0) || kappa <= 1) {
     return { ...empty, message: 'missing or non-positive input' };
   }
+  // The burn law's shape must be a shape: z2 at or past 1 divides by zero in phase 3, and a z1 at or
+  // past z2 leaves no primary phase. Without this check a bad powder propagates NaN to the step guard.
+  if (![pw.a0, pw.a1, pw.z1, pw.z2, ca.sebert, params.heatLoss, params.covolumeFactor].every(Number.isFinite)
+    || !(0 < pw.z1 && pw.z1 < pw.z2 && pw.z2 < 1)
+    || ca.sebert < 0
+    || params.heatLoss >= 1
+    || params.covolumeFactor <= 0
+    || (params.engravingResistance > 0 && !(params.engravingLength > 0))) {
+    return { ...empty, message: 'invalid burn-model input' };
+  }
   if (mc / pw.materialDensity >= V0) {
     return { ...empty, status: 'charge-too-high', message: 'the solid powder does not fit into the chamber' };
   }
@@ -64,6 +74,8 @@ export function simulate(load: LoadInput, params: ModelParams = defaultParams): 
   const engraving = (x: number) => (pe > 0 && x < le ? pe * (1 - x / le) : 0);
   const engravingWork = (x: number) => (pe > 0 ? A * pe * (x < le ? x - (x * x) / (2 * le) : le / 2) : 0);
   const Ba = vivacityAt(pw) * Math.pow(pw.Ba / params.vivacityReference, params.vivacityExponent);
+  // A temperature correction can drive the vivacity to zero or below; the burn law would never burn.
+  if (!Number.isFinite(Ba) || Ba <= 0) return { ...empty, message: 'temperature-corrected vivacity is not positive' };
   const ps = pr.startPressure;
   // burn rate pressure term [bar]: p itself for n = 1, else 1000 bar · (p / 1000 bar)ⁿ
   const n = params.burnPressureExponent;

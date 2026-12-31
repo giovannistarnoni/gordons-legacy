@@ -154,4 +154,9 @@ export interface SimulationCurve {
 
 export type SimulationWarning =
   /** The peak pressure stays below twice the initial pressure: the load hardly starts. */
-  'pressure-too-low';
+  | 'pressure-too-low'
+  /**
+   * The simulated peak pressure exceeds the cartridge's published maximum. A warning about the
+   * simulation, not a judgement on the load: the figure is not a measurement.
+   */
+  | 'pressure-above-maximum';

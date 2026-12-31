@@ -356,6 +356,7 @@ export const es: Messages = {
   'compare.fittedNote': 'Las cargas marcadas como ajustadas tienen un modelo de pólvora ajustado a una velocidad medida; ese ajuste no valida sus presiones previstas.',
   'results.aboveMaximum': 'por encima del máximo',
   'warning.pressure-too-low': 'La presión apenas supera la presión inicial: GRT considera este resultado no válido.',
+  'warning.pressure-above-maximum': 'La presión máxima simulada supera el máximo publicado para el cartucho. Es una simulación, no una medición: no la use para elegir o aumentar una carga.',
   'results.cannotSimulate': 'Esta carga no se puede simular: algunos valores están fuera del modelo.',
   'problem.not-a-number': 'falta o no es un número',
   'problem.not-positive': 'debe ser mayor que cero',

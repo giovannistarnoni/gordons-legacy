@@ -356,6 +356,7 @@ export const de: Messages = {
   'compare.fittedNote': 'Als angepasst markierte Ladungen haben ein an eine gemessene Geschwindigkeit angepasstes Pulvermodell; ihre vorhergesagten Drücke sind dadurch nicht bestätigt.',
   'results.aboveMaximum': 'über dem Maximum',
   'warning.pressure-too-low': 'Der Druck steigt kaum über den Anfangsdruck: GRT betrachtet dieses Ergebnis als ungültig.',
+  'warning.pressure-above-maximum': 'Der simulierte Spitzendruck überschreitet das veröffentlichte Maximum der Patrone. Eine Simulation, keine Messung: nicht zum Wählen oder Erhöhen einer Ladung verwenden.',
   'results.cannotSimulate': 'Diese Ladung kann nicht simuliert werden: Einige Eingaben liegen außerhalb des Modells.',
   'problem.not-a-number': 'fehlt oder ist keine Zahl',
   'problem.not-positive': 'muss größer als null sein',

@@ -37,7 +37,9 @@ describe('ordered document saves', () => {
     store.rename(id, 'Later unsaved edit');
     expect(writes).toBe(1);
     release.resolve();
-    expect(await Promise.all([first, second])).toEqual([true, true]);
+    const [firstEntry, secondEntry] = await Promise.all([first, second]);
+    expect(firstEntry?.name).toBe('Original');
+    expect(secondEntry?.name).toBe('Second requested snapshot');
     expect(writes).toBe(2);
     expect(library.entries).toHaveLength(1);
     expect(library.entries[0]!.name).toBe('Second requested snapshot');
@@ -61,8 +63,8 @@ describe('ordered document saves', () => {
     await expect(save(store.active!.id)).rejects.toThrow('storage failure');
     expect(store.isDirty(store.active!)).toBe(true);
     fail = false;
-    expect(await save(store.active!.id)).toBe(true);
+    expect((await save(store.active!.id))?.name).toBe('Original');
     expect(store.isDirty(store.active!)).toBe(false);
-    expect(await save(-1)).toBe(false);
+    expect(await save(-1)).toBeUndefined();
   });
 });

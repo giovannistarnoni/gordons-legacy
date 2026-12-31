@@ -356,6 +356,7 @@ export const it: Messages = {
   'compare.fittedNote': 'Le ricariche segnate come adattate hanno un modello di polvere adattato a una velocità misurata; le loro pressioni previste non sono convalidate da questo adattamento.',
   'results.aboveMaximum': 'sopra il massimo',
   'warning.pressure-too-low': 'La pressione supera appena quella iniziale: GRT considera questo risultato non valido.',
+  'warning.pressure-above-maximum': 'La pressione massima simulata supera il massimo pubblicato per la cartuccia. È una simulazione, non una misura: non usarla per scegliere o aumentare una carica.',
   'results.cannotSimulate': 'Questa carica non può essere simulata: alcuni valori sono fuori dal modello.',
   'problem.not-a-number': 'mancante o non numerico',
   'problem.not-positive': 'deve essere maggiore di zero',

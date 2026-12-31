@@ -356,6 +356,7 @@ export const fr: Messages = {
   'compare.fittedNote': 'Les chargements marqués ajustés ont un modèle de poudre ajusté à une vitesse mesurée ; leurs pressions prévues ne sont pas validées par cet ajustement.',
   'results.aboveMaximum': 'au-dessus du maximum',
   'warning.pressure-too-low': 'La pression dépasse à peine la pression initiale : GRT considère ce résultat comme invalide.',
+  'warning.pressure-above-maximum': 'La pression de pointe simulée dépasse le maximum publié pour la cartouche. Une simulation, pas une mesure : ne l’utilisez pas pour choisir ou augmenter une charge.',
   'results.cannotSimulate': 'Cette charge ne peut pas être simulée : certaines valeurs sont hors du modèle.',
   'problem.not-a-number': 'valeur manquante ou non numérique',
   'problem.not-positive': 'doit être supérieur à zéro',

@@ -127,7 +127,7 @@ function results(load: Load, model: ResearchModel, samples: Sample[], shotStart:
     recoil: gasRecoil,
     seatedBasePosition: inputs.caseLength - inputs.seatingDepth,
     curve,
-    warnings: [],
+    warnings: peak.pressure > load.cartridge.maxPressure ? ['pressure-above-maximum'] : [],
   };
 }
 

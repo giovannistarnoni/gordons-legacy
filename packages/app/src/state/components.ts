@@ -13,6 +13,7 @@ import { cachedDocuments, DATA_REPOSITORY_URL, readDocument, synchronise, type C
 import community from '../data/community-components.json' with { type: 'json' };
 import grtCatalogue from '../data/grt-catalogue.json' with { type: 'json' };
 import type { RecordStore } from './indexed-db.ts';
+import { storedReading } from './stored-reading.ts';
 import { newUuid } from './uuid.ts';
 
 /** Where a component comes from, shown with it so that the user can judge it. */
@@ -136,16 +137,22 @@ export class ComponentLibrary {
   /** Where the community's entries come from now. */
   communitySource: CommunitySource = 'bundled';
   readonly ready: Promise<void>;
+  /** Resolves once the stored entries are read, reading them again if the first reading failed. */
+  readonly whenRead: () => Promise<void>;
   private readonly store: RecordStore<ComponentEntry>;
   private readonly listeners = new Set<() => void>();
 
   constructor(store: RecordStore<ComponentEntry>, published: ComponentEntry[] = [...communityComponents(), ...grtComponents()]) {
     this.store = store;
     this.entries = published;
-    this.ready = store.list().then((stored) => {
-      this.entries = [...this.entries, ...stored.flatMap(checked)];
+    const reading = storedReading(() => store.list().then((stored) => {
+      // An id already present stays as it is: the reading must not duplicate what was added meanwhile.
+      const held = new Set(this.entries.map((entry) => entry.id));
+      this.entries = [...this.entries, ...stored.flatMap(checked).filter((entry) => !held.has(entry.id))];
       this.changed();
-    });
+    }));
+    this.ready = reading.first;
+    this.whenRead = reading.settled;
   }
 
   /**
@@ -154,7 +161,7 @@ export class ComponentLibrary {
    * SHA-256 and the load format. Until either succeeds, the bundled copy stays.
    */
   async useRepository(cache: DataCache, fetch: (url: string) => Promise<{ ok: boolean; text(): Promise<string> }>): Promise<void> {
-    await this.ready;
+    await this.whenRead();
     const cached = await cachedDocuments(cache);
     // Offline, the cache may simply not hold a file yet: every other document stays.
     if (cached.length > 0) this.replacePublished(repositoryComponents(cached), 'cache', () => true);
@@ -208,6 +215,9 @@ export class ComponentLibrary {
 
   /** Adds the powders, projectiles or caliber of a GRT file; returns error messages when it can't be read. */
   async importFile(name: string, text: string): Promise<string[]> {
+    // The first reading may still be in flight: writing before it lands would duplicate the entry when
+    // the stored list arrives, so every write waits for it, as the other libraries do.
+    await this.whenRead();
     const extension = name.slice(name.lastIndexOf('.')).toLowerCase();
     const source: ComponentSource = { origin: 'user', file: name, author: '', date: new Date().toISOString().slice(0, 10) };
     const added: ComponentEntry[] = [];
@@ -235,6 +245,7 @@ export class ComponentLibrary {
 
   /** Keeps a caliber made or edited in the cartridge designer as one of the user's components. */
   async addCaliber(definition: CaliberDefinition): Promise<void> {
+    await this.whenRead();
     const entry: ComponentEntry = {
       id: newUuid(),
       kind: 'caliber',
@@ -248,6 +259,8 @@ export class ComponentLibrary {
 
   /** Removes one of the user's components (the published ones stay). */
   async remove(id: string): Promise<void> {
+    // A reading taken before the removal must not bring the entry back.
+    await this.whenRead();
     const entry = this.entries.find((candidate) => candidate.id === id);
     if (!entry || entry.source.origin !== 'user') return;
     await this.store.remove(id);

@@ -32,6 +32,15 @@ describe('migrateLocalArchive', () => {
     expect(await local.list()).toEqual([]);
   });
 
+  it('keeps the browser\'s copy when a write is refused, instead of dropping it unseen', async () => {
+    const remote = memoryStore<Entry>();
+    const local = memoryStore<Entry>();
+    await local.put({ id: 'a', name: 'first' });
+    const failing = { ...remote, putAllIf: async () => { throw new Error('archive refused'); } };
+    await expect(migrateLocalArchive(failing, local)).rejects.toThrow('archive refused');
+    expect(await local.list()).toEqual([{ id: 'a', name: 'first' }]);
+  });
+
   it('moves nothing the second time, and nothing at all from empty storages', async () => {
     const remote = memoryStore<Entry>();
     const local = memoryStore<Entry>();
