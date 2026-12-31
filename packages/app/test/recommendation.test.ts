@@ -55,7 +55,8 @@ describe('recommend', () => {
       expect(candidate.velocity).toBeGreaterThan(0);
       expect(candidate.maxPressure).toBeGreaterThan(0);
       expect(candidate.headroom).toBeCloseTo((caliberEntry.value.maxPressure - candidate.maxPressure) / caliberEntry.value.maxPressure, 12);
-      expect(candidate.burntFractionAtMuzzle).toBeGreaterThanOrEqual(0);
+      // Burnt below 90 % by the muzzle at the probe charge is discarded.
+      expect(candidate.burntFractionAtMuzzle).toBeGreaterThanOrEqual(0.9);
       expect(candidate.burntFractionAtMuzzle).toBeLessThanOrEqual(1);
       if (candidate.burnoutFractionOfBarrel !== undefined) {
         expect(candidate.burnoutFractionOfBarrel).toBeGreaterThan(0);

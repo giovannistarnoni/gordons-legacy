@@ -12,7 +12,8 @@ import { primerTypeFor } from './primer-types.ts';
  * density — with the engine the user selected, and scored on what the simulation and the shelf can
  * say: burn completion just before the muzzle at that probe charge, a validated powder fit, and
  * stock enough for a hundred rounds — and the candidates are ordered by burnout position from
- * beyond the muzzle (110 % of the barrel) decreasing. For each candidate the largest charge
+ * beyond the muzzle (110 % of the barrel) decreasing. Candidates burnt below 90 % by the muzzle
+ * at the probe charge are discarded outright. For each remaining candidate the largest charge
  * simulated at or under the cartridge's standard pressure is then found by bisection (capped at
  * the model's 120 % case fill) and carried as its maximum dose: picking a powder reports that
  * dose into the new load, as a starting point to check against published data, never as a
@@ -28,6 +29,8 @@ const PROBE_FILL = 1.1;
 const MAXIMUM_CASE_FILL = 1.2;
 /** Bisection stops when the bracket is this narrow, relative to the in-pressure end. */
 const DOSE_TOLERANCE = 0.002;
+/** Burnt fraction at the muzzle below this discards a candidate outright. */
+const MINIMUM_BURNT_AT_MUZZLE = 0.9;
 /** Stock counts as available when it covers this many rounds at the probe charge. */
 const ROUNDS_FOR_STOCK = 100;
 
@@ -243,6 +246,8 @@ export function recommend(request: RecommendationRequest): Recommendation {
     if (chargeMass === undefined || !(barrelLength > 0)) continue;
     const simulation = simulateCharge(caliber, projectile, propellant, barrelLength, engine, chargeMass);
     if (simulation === undefined) continue;
+    // Burnt below 90 % by the muzzle at the probe charge: discarded, dose search included.
+    if (simulation.burntFractionAtMuzzle < MINIMUM_BURNT_AT_MUZZLE) continue;
     // The dose is the maximum within the standard pressure; a powder with no such dose
     // (not even a halved probe) never enters the ranking, whatever the probe showed.
     const maxChargeMass = maxChargeWithinPressure(caliber, projectile, propellant, barrelLength, engine, chargeMass, simulation.maxPressure);
