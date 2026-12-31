@@ -14,7 +14,7 @@ function candidate(maker: string, product: string): PowderCandidate {
 
 const recommendation: Recommendation = {
   powders: [candidate('Hodgdon', 'H4350'), candidate('Norma', 'N140')],
-  primers: [], primerType: 'large-rifle', probeFill: 0.9,
+  primers: [], primerType: 'large-rifle', probeFill: 1.1,
 };
 
 function fakeStorage(initial: Record<string, string> = {}): Storage {
@@ -82,9 +82,9 @@ describe('rankWithLlm', () => {
     expect(ranked?.map((item) => `${item.maker} ${item.product}`)).toEqual(['Norma N140', 'Hot Fast']);
   });
 
-  it('orders by 100 % burn with burnout decreasing from 100 % of the barrel, even if the service ranks an early burnout first', async () => {
+  it('orders by burnout position from beyond the muzzle, even if the service ranks an early burnout first', async () => {
     const early = { ...candidate('Early', 'Fast'), burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.2 };
-    const late = { ...candidate('Late', 'Slow'), burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.95 };
+    const late = { ...candidate('Late', 'Slow'), burntFractionAtMuzzle: 0.88, burnoutFractionOfBarrel: undefined };
     const rec: Recommendation = { ...recommendation, powders: [early, late] };
     const ranked = await rankWithLlm(settings, rec, reply({
       ranking: [{ id: 'Early|Fast', reason: 'Fastest.' }, { id: 'Late|Slow', reason: 'Burns to the muzzle.' }],

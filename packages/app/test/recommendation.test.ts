@@ -15,7 +15,7 @@ function stockItem(partial: Partial<StockItem> & Pick<StockItem, 'kind' | 'name'
 }
 
 describe('orderByBurnCompletion', () => {
-  it('puts 100 %-burn in-pressure items first, burnout decreasing from 100 % of the barrel, then incomplete, over-maximum and unscored last', () => {
+  it('puts still-burning (burnout beyond the barrel) in-pressure items first, then in-barrel burnout decreasing, over-maximum and unscored last', () => {
     const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }];
     const info = new Map([
       ['a', { burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.5, overMax: false }],
@@ -24,7 +24,7 @@ describe('orderByBurnCompletion', () => {
       ['d', { burntFractionAtMuzzle: 0.85, burnoutFractionOfBarrel: undefined, overMax: false }],
     ]);
     expect(orderByBurnCompletion(items, (item) => info.get(item.id)).map((item) => item.id))
-      .toEqual(['c', 'a', 'd', 'b', 'e']);
+      .toEqual(['d', 'c', 'a', 'b', 'e']);
     expect(items.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 });
@@ -45,7 +45,7 @@ describe('recommend', () => {
       caliber: caliberEntry.value, barrelLength: 0.61, projectile: projectileEntry.value,
       engine: grtTraditional, powders, stock,
     });
-    expect(result.probeFill).toBe(0.9);
+    expect(result.probeFill).toBe(1.1);
     expect(result.powders.length).toBeGreaterThan(0);
     for (const candidate of result.powders) {
       expect(candidate.chargeMass).toBeGreaterThan(0);
@@ -66,19 +66,14 @@ describe('recommend', () => {
       expect(Math.max(...overMax.map((candidate) => candidate.score)))
         .toBeLessThan(Math.min(...inPressure.map((candidate) => candidate.score)));
     }
-    // 100 % burn first, burnout decreasing from 100 % of the barrel; in-pressure before over-maximum.
+    // Burnout position from beyond the muzzle decreasing; in-pressure before over-maximum.
     const firstOverMax = result.powders.findIndex((candidate) => candidate.headroom < 0);
     if (firstOverMax >= 0) {
       expect(result.powders.slice(firstOverMax).every((candidate) => candidate.headroom < 0)).toBe(true);
     }
     for (const group of [inPressure, overMax]) {
-      const full = group.filter((candidate) => candidate.burntFractionAtMuzzle >= 0.9);
-      const partial = group.filter((candidate) => candidate.burntFractionAtMuzzle < 0.9);
-      expect(group.slice(0, full.length)).toEqual(full);
-      const burnouts = full.map((candidate) => candidate.burnoutFractionOfBarrel ?? -Infinity);
-      expect(burnouts).toEqual([...burnouts].sort((a, b) => b - a));
-      const burnt = partial.map((candidate) => candidate.burntFractionAtMuzzle);
-      expect(burnt).toEqual([...burnt].sort((a, b) => b - a));
+      const positions = group.map((candidate) => candidate.burnoutFractionOfBarrel ?? 1 + candidate.burntFractionAtMuzzle);
+      expect(positions).toEqual([...positions].sort((a, b) => b - a));
     }
     const stocked = result.powders.find((candidate) => candidate.maker === first.maker && candidate.product === first.product);
     expect(stocked?.inStock).toBe(true);

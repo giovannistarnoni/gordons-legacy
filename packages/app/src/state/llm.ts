@@ -67,7 +67,7 @@ const SYSTEM_PROMPT = [
   'You rank smokeless powders for a handloader, from simulation data computed locally at one probe charge for all candidates.',
   'Each candidate carries: simulated velocity and peak pressure, pressure headroom (negative means over the cartridge maximum), the fraction of the charge burnt at the muzzle, where burning finished as a fraction of the barrel length (null when not burnt by the muzzle), whether a validated powder fit exists, and whether the powder is in stock.',
   'Return ONLY a JSON object: {"ranking": [{"id": "<maker>|<product>", "reason": "<one short line>"}]}.',
-  'Order from most to least suitable, by these criteria in order. 1) Pressure is a hard gate: never rank a candidate over the cartridge maximum above an in-pressure one. 2) Burn completion: candidates burnt at least 90 % by the muzzle come first, and among them the one whose burning finishes closest to the muzzle first — burnout position decreasing from 100 % of the barrel. Candidates below 90 % burnt follow, by decreasing burnt fraction. Burning out far earlier wastes expansion; charge still burning at the muzzle is too slow for this charge and barrel. 3) Then a validated fit, stock, velocity, and comfortable headroom.',
+  'Order from most to least suitable, by these criteria in order. 1) Pressure is a hard gate: never rank a candidate over the cartridge maximum above an in-pressure one. 2) Burnout position, starting from beyond the muzzle (110 % of the barrel) and decreasing: candidates still burning at the muzzle (burnout beyond 100 % of the barrel, just outside it) come first, by decreasing burnt fraction at the muzzle; then candidates burnt by the muzzle, by decreasing burnout position (finishing closest to the muzzle first). Burning out far earlier wastes expansion. 3) Then a validated fit, stock, velocity, and comfortable headroom.',
   'Burn completion is measured at the shared probe charge, so it compares powders for this cartridge and barrel, not final loads. Never invent a candidate, a charge, or a pressure. Never recommend a charge to load: these are starting points to verify against published manufacturer data. Do not include any text outside the JSON.',
 ].join(' ');
 
@@ -145,7 +145,7 @@ export async function rankWithLlm(
   if (ranked.length === 0) return undefined;
   // Candidates the service omitted keep their local order after the ones it ranked.
   const combined = [...ranked, ...recommendation.powders.filter((candidate) => !seen.has(id(candidate)))];
-  // The final order is ≥ 90 %-burn, burnout decreasing from 100 % of the barrel, inside the
+  // The final order is burnout position from beyond the muzzle decreasing, inside the
   // pressure gate, whatever the service returned; ties keep the order given (the service's,
   // then local).
   return orderByBurnCompletion(combined, (candidate) => ({
