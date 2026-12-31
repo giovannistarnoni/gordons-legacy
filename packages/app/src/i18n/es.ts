@@ -141,6 +141,7 @@ export const es: Messages = {
   'sync.noCamera': "No se pudo abrir la cámara: este navegador la rechazó o no tiene.",
   'sync.notOurs': "Los códigos leídos no son un intercambio de esta aplicación.",
   'sync.tooLarge': "Demasiado para mostrarlo en códigos: más de dos mil. Haga mejor una copia de la biblioteca en un archivo.",
+  'sync.unavailable': "No se pudieron leer los datos guardados, así que no se muestra nada. Inténtelo de nuevo.",
   'quantity.time': 'Tiempo',
   'quantity.spinRate': 'Rotación',
   'quantity.specificEnergy': 'Energía específica',

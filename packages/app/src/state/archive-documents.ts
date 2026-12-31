@@ -17,9 +17,29 @@ export interface ArchiveDocument {
 
 const BASE = '/api/documents';
 
-/** The name a load is archived under: its name, `.json` included, with the characters a name may hold. */
+/**
+ * The name a load is archived under: its name, `.json` included, with the characters a name may hold.
+ * Characters a file name may not hold are escaped as `_XX` (hex), not flattened to `_`: two loads
+ * named `a/b` and `a_b` must not land on the same file and overwrite each other. The server accepts
+ * at most 120 characters; a longer name is cut and given a hash of the whole name, so two long names
+ * that agree up to the cut still differ.
+ */
 export function archiveFileName(name: string): string {
-  return `${name.replace(/\.json$/i, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '') || 'load'}.json`;
+  const stem = name.replace(/\.json$/i, '');
+  const trailing = stem.match(/[. ]+$/)?.[0].length ?? 0;
+  const escaped = [...stem].map((char, index) => {
+    const code = char.codePointAt(0)!;
+    // The trailing run of dots and spaces is escaped too: stripping it, as before, made `a.` and
+    // `a` the same file. Interior dots and spaces stay as they are, as the files already hold them.
+    const isTrailing = index >= stem.length - trailing;
+    return code < 0x20 || '<>:"/\\|?*'.includes(char) || (isTrailing && (char === '.' || char === ' '))
+      ? `_${code.toString(16).toUpperCase().padStart(2, '0')}` : char;
+  }).join('');
+  if (escaped.length <= 106) return `${escaped || 'load'}.json`;
+  let hash = 0x811c9dc5;
+  for (const char of stem) hash = Math.imul(hash ^ char.codePointAt(0)!, 0x01000193) >>> 0;
+  // 106 + dash + 8 hex + `.json` = 120, the server's limit.
+  return `${escaped.slice(0, 106)}-${hash.toString(16).padStart(8, '0')}.json`;
 }
 
 /** Every file of the archive, as the server lists them. */

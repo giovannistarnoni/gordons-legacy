@@ -856,13 +856,13 @@ export class AppShell extends LitElement {
   private async downloadBackup(): Promise<void> {
     try {
       // What is stored, other tabs' saves included, not what this tab last read.
-      await Promise.all([this.library.refresh(), this.firearms.refresh(), this.inventory.refresh()]);
+      await Promise.all([this.library.refresh(), this.firearms.refresh(), this.inventory.refresh(), this.components.whenRead()]);
     } catch {
       this.openErrors = [this.context.t('library.backupFailed')];
       return;
     }
     const date = new Date().toISOString().slice(0, 10);
-    download(writeBackup(this.library.entries, this.firearms.entries, this.inventory.entries), `gordons-legacy-library-${date}.json`);
+    download(writeBackup(this.library.entries, this.firearms.entries, this.inventory.entries, this.components.entries), `gordons-legacy-library-${date}.json`);
   }
 
   private async restoreBackup(file: File): Promise<void> {
@@ -872,7 +872,7 @@ export class AppShell extends LitElement {
       this.openErrors = [this.context.t('library.restoreFailed', { added: '0', failed: '1' })];
       return;
     }
-    const { added, failed } = await readBackup(text, this.library, this.firearms, this.inventory);
+    const { added, failed } = await readBackup(text, this.library, this.firearms, this.inventory, this.components);
     this.openErrors = failed > 0 ? [this.context.t('library.restoreFailed', { added: String(added), failed: String(failed) })] : [];
   }
 

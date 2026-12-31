@@ -9,6 +9,7 @@ import { Library, shelves } from '../src/state/library.ts';
 import { readBackup, writeBackup } from '../src/state/backup.ts';
 import { choosableFirearms, FirearmLibrary, newFirearm, type FirearmEntry } from '../src/state/firearms.ts';
 import { memoryStore } from '../src/state/indexed-db.ts';
+import { communityComponents, ComponentLibrary, type ComponentEntry } from '../src/state/components.ts';
 
 function fixtureText(path: string): string {
   return readFileSync(new URL(`../../formats/test/fixtures/${path}`, import.meta.url), 'utf8');
@@ -67,6 +68,18 @@ describe('Library', () => {
     expect(await readBackup(text, target, targetGuns)).toEqual({ added: 3, failed: 0 });
     expect(target.entries.map((entry) => entry.load)).toEqual([blackout, glock]);
     expect(targetGuns.entries.map((entry) => entry.firearm.name)).toEqual(['Rhino 40DS']);
+  });
+
+  test('a backup carries the user components, not the published ones, and restores them', async () => {
+    const published = communityComponents()[0]!;
+    const user: ComponentEntry = { ...published, id: 'user-powder', source: { origin: 'user', file: 'mine.propellant', author: '', date: '2026-12-31' } };
+    const source = new ComponentLibrary(memoryStore<ComponentEntry>(), [published, user]);
+    await source.ready;
+    const text = writeBackup([], [], [], source.entries);
+    expect(JSON.parse(text).components).toEqual([user]);
+    const target = new ComponentLibrary(memoryStore<ComponentEntry>(), []);
+    expect(await readBackup(text, new Library(memoryStorage()), new FirearmLibrary(memoryStore<FirearmEntry>()), undefined, target)).toEqual({ added: 1, failed: 0 });
+    expect(target.entries).toEqual([user]);
   });
 
   test('a backup made before guns existed still restores its loads', async () => {

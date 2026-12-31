@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Smoke tests for archive-api.py: run with `python3 -m unittest discover -s tools/server`."""
+
+import http.client
+import importlib.util
+import json
+import os
+import tempfile
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+
+_spec = importlib.util.spec_from_file_location("archive_api", os.path.join(os.path.dirname(__file__), "archive-api.py"))
+
+
+def load_module(archive_dir: str, documents_dir: str):
+    os.environ["ARCHIVE_DIR"] = archive_dir
+    os.environ["DOCUMENTS_DIR"] = documents_dir
+    module = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(module)
+    return module
+
+
+class ArchiveApiTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.archive = os.path.join(self.tmp.name, "archive")
+        self.documents = os.path.join(self.tmp.name, "documents")
+        self.module = load_module(self.archive, self.documents)
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), self.module.ArchiveHandler)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.tmp.cleanup()
+
+    def request(self, method, path, body=None, headers=None):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        connection.request(method, path, body=body, headers=headers or {})
+        response = connection.getresponse()
+        data = response.read()
+        connection.close()
+        return response.status, data
+
+    def test_record_round_trip_leaves_no_temporary_file(self):
+        record = {"id": "abc-123", "name": "Load", "revision": "r1"}
+        status, _ = self.request("PUT", "/api/library/abc-123", json.dumps(record), {"Content-Type": "application/json"})
+        self.assertEqual(status, 201)
+        status, data = self.request("GET", "/api/library/abc-123")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data), record)
+        self.assertEqual(os.listdir(os.path.join(self.archive, "library")), ["abc-123.json"])
+
+    def test_document_round_trip(self):
+        status, _ = self.request("PUT", "/api/documents/308%20Win.json", '{"format": "x"}')
+        self.assertEqual(status, 201)
+        status, data = self.request("GET", "/api/documents/308%20Win.json")
+        self.assertEqual((status, data), (200, b'{"format": "x"}'))
+
+    def test_oversized_declaration_is_refused_without_reading(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        connection.putrequest("PUT", "/api/library/big")
+        connection.putheader("Content-Length", str(self.module.MAX_BODY + 1))
+        connection.endheaders()
+        response = connection.getresponse()
+        self.assertEqual(response.status, 413)
+        response.read()
+        connection.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

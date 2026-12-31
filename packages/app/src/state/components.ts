@@ -257,6 +257,20 @@ export class ComponentLibrary {
     this.changed();
   }
 
+  /**
+   * Restores one of the user's components from a backup, keeping its id and source as backed up.
+   * Returns whether it was stored: an entry already held, or one that no longer checks, is not.
+   */
+  async restore(entry: ComponentEntry): Promise<boolean> {
+    await this.whenRead();
+    const [valid] = checked(entry);
+    if (!valid || valid.source.origin !== 'user' || this.entries.some((held) => held.id === valid.id)) return false;
+    await this.store.put(valid);
+    this.entries = [...this.entries, valid];
+    this.changed();
+    return true;
+  }
+
   /** Removes one of the user's components (the published ones stay). */
   async remove(id: string): Promise<void> {
     // A reading taken before the removal must not bring the entry back.

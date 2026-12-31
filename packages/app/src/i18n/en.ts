@@ -140,6 +140,7 @@ export const en = {
   'sync.noCamera': "The camera could not be opened: this browser refused it or has none.",
   'sync.notOurs': "The codes read are not an exchange of this app.",
   'sync.tooLarge': "Too much to show as codes: more than two thousand. Back the library up to a file instead.",
+  'sync.unavailable': "The stored data could not be read, so nothing is shown. Try again.",
   'quantity.time': 'Time',
   'quantity.spinRate': 'Spin',
   'quantity.specificEnergy': 'Specific energy',

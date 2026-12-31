@@ -128,6 +128,14 @@ export class SyncDialog extends LitElement {
 
   /** Shows the exchange as a loop of QR frames. */
   private async send(generation: number): Promise<void> {
+    // What is stored, not what this tab last read: another tab may have saved since.
+    try {
+      await Promise.all([this.library.refresh(), this.inventory.refresh()]);
+    } catch {
+      if (generation === this.generation) this.problem = 'sync.unavailable';
+      return;
+    }
+    if (generation !== this.generation) return;
     const text = await encodeSync(this.library.entries, this.inventory.entries);
     if (generation !== this.generation) return;
     this.frames = framesOf(text, newUuid().slice(0, 8));

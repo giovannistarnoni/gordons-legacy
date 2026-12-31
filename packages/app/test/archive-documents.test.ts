@@ -38,8 +38,19 @@ describe('archiveFileName', () => {
   it('adds .json once, and tames the characters a file name may not hold', () => {
     expect(archiveFileName('308 Win 168gr')).toBe('308 Win 168gr.json');
     expect(archiveFileName('308 Win 168gr.json')).toBe('308 Win 168gr.json');
-    expect(archiveFileName('a/b:c')).toBe('a_b_c.json');
-    expect(archiveFileName('  ')).toBe('load.json');
+    expect(archiveFileName('a/b:c')).toBe('a_2Fb_3Ac.json');
+    expect(archiveFileName('a.')).toBe('a_2E.json');
+  });
+
+  it('never maps two different names to one file', () => {
+    expect(archiveFileName('a/b')).not.toBe(archiveFileName('a_b'));
+    expect(archiveFileName('a.')).not.toBe(archiveFileName('a'));
+    expect(archiveFileName('a ')).not.toBe(archiveFileName('a'));
+    const longA = `${'x'.repeat(130)}A`;
+    const longB = `${'x'.repeat(130)}B`;
+    expect(archiveFileName(longA)).not.toBe(archiveFileName(longB));
+    expect(archiveFileName(longA).length).toBeLessThanOrEqual(120);
+    expect(archiveFileName(longA)).toBe(archiveFileName(longA));
   });
 });
 

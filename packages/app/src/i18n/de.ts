@@ -141,6 +141,7 @@ export const de: Messages = {
   'sync.noCamera': "Die Kamera ließ sich nicht öffnen: Dieser Browser hat sie verweigert oder hat keine.",
   'sync.notOurs': "Die gelesenen Codes sind kein Austausch dieser App.",
   'sync.tooLarge': "Zu viel für Codes: mehr als zweitausend. Sichern Sie die Bibliothek stattdessen in eine Datei.",
+  'sync.unavailable': "Die gespeicherten Daten konnten nicht gelesen werden, daher wird nichts angezeigt. Versuchen Sie es erneut.",
   'quantity.time': 'Zeit',
   'quantity.spinRate': 'Drehzahl',
   'quantity.specificEnergy': 'Spezifische Energie',

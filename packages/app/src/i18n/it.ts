@@ -141,6 +141,7 @@ export const it: Messages = {
   'sync.noCamera': "Impossibile aprire la fotocamera: questo browser l’ha rifiutata o non ne ha.",
   'sync.notOurs': "I codici letti non sono uno scambio di questa app.",
   'sync.tooLarge': "Troppo da mostrare in codici: più di duemila. Salvate piuttosto la biblioteca in un file.",
+  'sync.unavailable': "I dati salvati non sono leggibili, quindi non viene mostrato nulla. Riprova.",
   'quantity.time': 'Tempo',
   'quantity.spinRate': 'Rotazione',
   'quantity.specificEnergy': 'Energia specifica',

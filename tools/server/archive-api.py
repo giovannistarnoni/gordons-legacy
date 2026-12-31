@@ -16,9 +16,10 @@ none was stored), and the write is refused with 409 when the stored record has m
 the compare-and-swap behind the app's revision checks (#32), between devices instead of tabs; without
 the header the write is unconditional.
 
-Records live one file each under $ARCHIVE_DIR/<store>/<id>.json. A write is a temporary file renamed
-into place, so a reader never sees half a record; one lock guards the directory, which is ample on a
-LAN serving a handful of browsers.
+Records live one file each under $ARCHIVE_DIR/<store>/<id>.json. A write is a temporary file flushed
+and fsynced, then renamed into place (file and directory), so a reader never sees half a record and a
+crash leaves the old one; one lock guards the directory, which is ample on a LAN serving a handful of
+browsers. Bodies are capped at 8 MiB.
 
 The documents are the same archive seen as files: every load the app saves is also written to
 $DOCUMENTS_DIR as a JSON file, and the app's Open-from-archive lists, reads, writes and removes them.
@@ -41,6 +42,9 @@ ARCHIVE_DIR = os.environ.get("ARCHIVE_DIR", "/srv/balistica/archive")
 DOCUMENTS_DIR = os.environ.get("DOCUMENTS_DIR", "/srv/balistica/documents")
 STORES = ("library", "firearms")
 PORT = int(os.environ.get("PORT", "8787"))
+# A load or a record is a few kilobytes, photos included; 8 MiB is room to spare and a bound, so a
+# declared length is never read without limit into memory.
+MAX_BODY = 8 * 1024 * 1024
 
 # Record ids are the app's UUIDs; the check also keeps a path out of the file system.
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -66,14 +70,42 @@ def read_record(store: str, record_id: str):
         return None
 
 
-def write_record(store: str, record_id: str, record) -> None:
-    path = record_path(store, record_id)
+def _fsync_directory(directory: str) -> None:
+    """Flushes the directory entry, so the rename survives a power loss, not just the process."""
+    try:
+        descriptor = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    except OSError:
+        return
+    try:
+        os.fsync(descriptor)
+    except OSError:
+        pass
+    finally:
+        os.close(descriptor)
+
+
+def atomic_write(path: str, write) -> None:
+    """Writes `path` through a temporary file renamed into place, flushed to disk first.
+
+    A reader never sees a half-written file, and after the rename the file's bytes and its directory
+    entry are both on stable storage, so a crash between the two leaves the old file, not a hole.
+    """
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    temporary = path + ".tmp"  # renamed into place: a reader never sees a half-written record
+    temporary = path + ".tmp"
     with open(temporary, "w", encoding="utf-8") as handle:
+        write(handle)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, path)
+    _fsync_directory(os.path.dirname(path))
+
+
+def write_record(store: str, record_id: str, record) -> None:
+    def write(handle) -> None:
         json.dump(record, handle, ensure_ascii=False, indent=1)
         handle.write("\n")
-    os.replace(temporary, path)
+
+    atomic_write(record_path(store, record_id), write)
 
 
 def list_records(store: str) -> list:
@@ -158,27 +190,30 @@ class ArchiveHandler(BaseHTTPRequestHandler):
         parts = _parts(self.path)
         if len(parts) == 3 and parts[1] == "documents" and NAME.fullmatch(parts[2]):
             name = parts[2]
+            body, too_large = self._read_body()
+            if too_large:
+                return self._json(413, {"error": "the body is larger than the archive accepts"})
+            if body is None:
+                return self._json(400, {"error": "a text body is required"})
             try:
-                length = int(self.headers.get("Content-Length", ""))
-                text = self.rfile.read(length).decode("utf-8")
-            except (ValueError, UnicodeDecodeError):
+                text = body.decode("utf-8")
+            except UnicodeDecodeError:
                 return self._json(400, {"error": "a text body is required"})
             with LOCK:
                 os.makedirs(DOCUMENTS_DIR, exist_ok=True)
                 path = document_path(name)
                 existed = os.path.exists(path)
-                temporary = path + ".tmp"  # renamed into place: a reader never sees a half-written file
-                with open(temporary, "w", encoding="utf-8") as handle:
-                    handle.write(text)
-                os.replace(temporary, path)
+                atomic_write(path, lambda handle: handle.write(text))
             self._send(200 if existed else 201, b"", "application/json")
             return None
         if len(parts) != 3 or parts[1] not in STORES or not ID.fullmatch(parts[2]):
             return self._json(404, {"error": "not found"})
         store, record_id = parts[1], parts[2]
+        body, too_large = self._read_body()
+        if too_large:
+            return self._json(413, {"error": "the body is larger than the archive accepts"})
         try:
-            length = int(self.headers.get("Content-Length", ""))
-            record = json.loads(self.rfile.read(length))
+            record = json.loads(body) if body is not None else None
         except (ValueError, json.JSONDecodeError):
             return self._json(400, {"error": "a JSON body is required"})
         if not isinstance(record, dict) or record.get("id") != record_id:
@@ -213,6 +248,21 @@ class ArchiveHandler(BaseHTTPRequestHandler):
                 os.remove(path)
         self.send_response(204)
         self.end_headers()
+
+    def _read_body(self):
+        """The request body, or `(None, False)` when there is none, `(None, True)` when over the cap.
+
+        The length is checked before a byte is read, so an unbounded declaration cannot fill memory.
+        """
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            return None, False
+        if length < 0:
+            return None, False
+        if length > MAX_BODY:
+            return None, True
+        return self.rfile.read(length), False
 
     def _send(self, status: int, body: bytes, content_type: str) -> None:
         self.send_response(status)
