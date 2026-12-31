@@ -242,7 +242,7 @@ export class NewLoadDialog extends LitElement {
       });
     }
     let found = rows.filter((row) => matches(`${row.name} ${row.detail} ${row.origin}`));
-    // The powder list is always in 100 %-burn order (in-pressure first); powders that
+    // The powder list is always in ≥ 90 %-burn order (in-pressure first); powders that
     // cannot be simulated stay last.
     if (this.step === 'propellant') {
       const info = this.powderOrderInfo();
@@ -252,7 +252,7 @@ export class NewLoadDialog extends LitElement {
       ${this.summary()}
       ${this.step === 'propellant' && this.recommendationCaliber() && this.selected.projectile ? html`
         <p><button @click=${() => { this.recommendationOpen = true; }}>${t('recommendation.open')}</button></p>
-        <p class="note">${t('recommendation.probe', { fill: '65' })}</p>` : nothing}
+        <p class="note">${t('recommendation.probe', { fill: '90' })}</p>` : nothing}
       ${this.step === 'gun' ? html`<p class="note">${t('firearm.publishedNote')}</p>` : nothing}
       ${this.step === 'caliber' && (this.selected.caliber || this.gunCartridge)
         ? html`<p>${t('documents.acceptCartridge')}</p>` : nothing}

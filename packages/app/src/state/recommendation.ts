@@ -8,11 +8,11 @@ import { primerTypeFor } from './primer-types.ts';
 /**
  * Powder and primer suggestions for a gun and a projectile, computed locally before any AI is asked.
  *
- * Every candidate powder is simulated at a probe charge — 65 % of the case volume filled by bulk
+ * Every candidate powder is simulated at a probe charge — 90 % of the case volume filled by bulk
  * density — with the engine the user selected, and scored on what the simulation and the shelf can
  * say: pressure inside the cartridge maximum (a gate, never traded away), burn completion just
  * before the muzzle at that probe charge, a validated powder fit, and stock enough for a hundred
- * rounds — and the candidates are ordered by 100 % burn, burnout decreasing from 100 % of the
+ * rounds — and the candidates are ordered by ≥ 90 % burn, burnout decreasing from 100 % of the
  * barrel, inside that gate. The
  * ranking is the fallback when no AI service is configured or answers, and the numbers
  * an AI service is given to order: it never sees a charge it could invent, and the draft it leads
@@ -21,8 +21,8 @@ import { primerTypeFor } from './primer-types.ts';
  * comparison between powders for this cartridge, not a promise about a final load.
  */
 
-/** Probe charge fill: 65 % of the case volume, by the powder's bulk density. */
-const PROBE_FILL = 0.65;
+/** Probe charge fill: 90 % of the case volume, by the powder's bulk density. */
+const PROBE_FILL = 0.9;
 /** Stock counts as available when it covers this many rounds at the probe charge. */
 const ROUNDS_FOR_STOCK = 100;
 
@@ -145,11 +145,11 @@ export interface PowderOrderInfo {
   overMax: boolean;
 }
 
-/** Burnt fraction at or above this counts as burnt to 100 % for ordering purposes. */
-const FULLY_BURNT = 0.999;
+/** Burnt fraction at or above this counts as burnt for ordering purposes (90 % and up). */
+const FULLY_BURNT = 0.9;
 
 /**
- * Items in 100 %-burn order: in-pressure items first, then those burnt to 100 % by the muzzle,
+ * Items in ≥ 90 %-burn order: in-pressure items first, then those burnt at least 90 % by the muzzle,
  * with burnout decreasing from 100 % of the barrel (finishing closest to the muzzle first);
  * candidates still burning at the muzzle follow, by decreasing burnt fraction. Items without
  * burn facts go last, ties in their original order. The pressure gate outranks burn — a powder
@@ -200,7 +200,7 @@ export function recommend(request: RecommendationRequest): Recommendation {
     };
     candidates.push({ ...candidate, score: scoreCandidate(candidate) });
   }
-  // 100 % burn first, burnout decreasing from 100 % of the barrel; in-pressure first.
+  // ≥ 90 % burn first, burnout decreasing from 100 % of the barrel; in-pressure first.
   const ordered = orderByBurnCompletion(candidates, (candidate) => ({
     burntFractionAtMuzzle: candidate.burntFractionAtMuzzle,
     burnoutFractionOfBarrel: candidate.burnoutFractionOfBarrel,

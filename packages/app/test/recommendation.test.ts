@@ -20,7 +20,7 @@ describe('orderByBurnCompletion', () => {
     const info = new Map([
       ['a', { burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.5, overMax: false }],
       ['b', { burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.9, overMax: true }],
-      ['c', { burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.8, overMax: false }],
+      ['c', { burntFractionAtMuzzle: 0.92, burnoutFractionOfBarrel: 0.8, overMax: false }],
       ['d', { burntFractionAtMuzzle: 0.85, burnoutFractionOfBarrel: undefined, overMax: false }],
     ]);
     expect(orderByBurnCompletion(items, (item) => info.get(item.id)).map((item) => item.id))
@@ -45,7 +45,7 @@ describe('recommend', () => {
       caliber: caliberEntry.value, barrelLength: 0.61, projectile: projectileEntry.value,
       engine: grtTraditional, powders, stock,
     });
-    expect(result.probeFill).toBe(0.65);
+    expect(result.probeFill).toBe(0.9);
     expect(result.powders.length).toBeGreaterThan(0);
     for (const candidate of result.powders) {
       expect(candidate.chargeMass).toBeGreaterThan(0);
@@ -72,8 +72,8 @@ describe('recommend', () => {
       expect(result.powders.slice(firstOverMax).every((candidate) => candidate.headroom < 0)).toBe(true);
     }
     for (const group of [inPressure, overMax]) {
-      const full = group.filter((candidate) => candidate.burntFractionAtMuzzle >= 0.999);
-      const partial = group.filter((candidate) => candidate.burntFractionAtMuzzle < 0.999);
+      const full = group.filter((candidate) => candidate.burntFractionAtMuzzle >= 0.9);
+      const partial = group.filter((candidate) => candidate.burntFractionAtMuzzle < 0.9);
       expect(group.slice(0, full.length)).toEqual(full);
       const burnouts = full.map((candidate) => candidate.burnoutFractionOfBarrel ?? -Infinity);
       expect(burnouts).toEqual([...burnouts].sort((a, b) => b - a));
