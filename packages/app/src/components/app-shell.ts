@@ -82,6 +82,7 @@ export class AppShell extends LitElement {
     closeError: { state: true },
     newLoadOpen: { state: true },
     shortcutsOpen: { state: true },
+    archiveOpen: { state: true },
   };
 
   declare context: UiContext;
