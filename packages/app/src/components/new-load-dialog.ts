@@ -139,8 +139,9 @@ export class NewLoadDialog extends LitElement {
           @pick-powder=${(event: CustomEvent<{ id: string; chargeMass?: number }>) => {
             this.recommendationOpen = false;
             this.selected = { ...this.selected, propellant: event.detail.id };
-            // Carry the suggestion's maximum dose (within the standard pressure) into the load.
-            if (event.detail.chargeMass !== undefined) this.fill({ chargeMass: event.detail.chargeMass });
+            // Carry the suggestion's maximum dose into the load, seated at the maximum overall
+            // length the dose was computed for.
+            if (event.detail.chargeMass !== undefined) this.fill(this.doseValues(event.detail.chargeMass));
             this.go('review');
           }}
           @close=${() => { this.recommendationOpen = false; }}
@@ -387,7 +388,7 @@ export class NewLoadDialog extends LitElement {
     } else if (entry.kind === 'propellant' && this.selected.propellant !== entry.id) {
       // Prefill the maximum dose within the standard pressure, as the suggestion dialog does.
       const maxChargeMass = this.powderOrderInfo().get(entry.id)?.maxChargeMass;
-      if (maxChargeMass !== undefined) this.fill({ chargeMass: maxChargeMass });
+      if (maxChargeMass !== undefined) this.fill(this.doseValues(maxChargeMass));
     }
     this.selected = { ...this.selected, [entry.kind]: entry.id };
     this.go(entry.kind === 'caliber' ? 'projectile' : entry.kind === 'projectile' ? 'propellant' : 'review');
@@ -404,6 +405,14 @@ export class NewLoadDialog extends LitElement {
       updated[field.name] = shown === undefined ? '' : String(Number(shown.toPrecision(12)));
     }
     this.values = updated;
+  }
+
+  /** A maximum dose with the maximum overall length it was computed for, when the definition gives one. */
+  private doseValues(chargeMass: number): Partial<Record<keyof NewLoadValues, number | undefined>> {
+    const caliber = this.choices.find((entry) => entry.id === this.recommendationCaliber());
+    const maximumOverallLength = caliber?.kind === 'caliber' ? caliber.value.caseDimensions?.maximumOverallLength : undefined;
+    const caseLength = caliber?.kind === 'caliber' ? caliber.value.caseDimensions?.caseLength : undefined;
+    return { chargeMass, ...(maximumOverallLength !== undefined && caseLength !== undefined && maximumOverallLength > caseLength ? { overallLength: maximumOverallLength } : {}) };
   }
 
   /** The caliber the recommendation simulates with, resolving a gun's named cartridge when no definition was chosen. */

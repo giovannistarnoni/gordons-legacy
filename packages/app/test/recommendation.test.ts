@@ -51,7 +51,13 @@ describe('recommend', () => {
     for (const candidate of result.powders) {
       expect(candidate.chargeMass).toBeGreaterThan(0);
       expect(candidate.maxChargeMass).toBeGreaterThan(0);
-      expect(candidate.maxChargeMass).toBeLessThanOrEqual(1.2 * caliberEntry.value.typicalCaseCapacity! * candidate.propellant.bulkDensity + 1e-12);
+      // The dose never exceeds 100 % of the free space at maximum overall length.
+      const dims = caliberEntry.value.caseDimensions;
+      const seatingDepth = dims !== undefined && dims.maximumOverallLength > dims.caseLength
+        ? dims.caseLength + projectileEntry.value.length - dims.maximumOverallLength : 0;
+      const freeVolume = caliberEntry.value.typicalCaseCapacity!
+        - (seatingDepth > 0 ? Math.PI * (projectileEntry.value.diameter / 2) ** 2 * seatingDepth : 0);
+      expect(candidate.maxChargeMass).toBeLessThanOrEqual(freeVolume * candidate.propellant.bulkDensity + 1e-12);
       expect(candidate.velocity).toBeGreaterThan(0);
       expect(candidate.maxPressure).toBeGreaterThan(0);
       expect(candidate.headroom).toBeCloseTo((caliberEntry.value.maxPressure - candidate.maxPressure) / caliberEntry.value.maxPressure, 12);
@@ -70,7 +76,9 @@ describe('recommend', () => {
       if (caliberEntry.value.typicalCaseCapacity !== undefined) checkValues.caseCapacity = caliberEntry.value.typicalCaseCapacity;
       if (caliberEntry.value.caseDimensions?.caseLength !== undefined) {
         checkValues.caseLength = caliberEntry.value.caseDimensions.caseLength;
-        checkValues.overallLength = caliberEntry.value.caseDimensions.caseLength + projectileEntry.value.length;
+        checkValues.overallLength = caliberEntry.value.caseDimensions.maximumOverallLength > caliberEntry.value.caseDimensions.caseLength
+          ? caliberEntry.value.caseDimensions.maximumOverallLength
+          : caliberEntry.value.caseDimensions.caseLength + projectileEntry.value.length;
       }
       if (caliberEntry.value.rifling?.grooveDiameter !== undefined) checkValues.grooveDiameter = caliberEntry.value.rifling.grooveDiameter;
       if (caliberEntry.value.rifling?.effectiveBoreArea !== undefined) checkValues.effectiveBoreArea = caliberEntry.value.rifling.effectiveBoreArea;
