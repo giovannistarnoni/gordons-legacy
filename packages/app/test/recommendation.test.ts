@@ -59,22 +59,11 @@ describe('recommend', () => {
         expect(candidate.burnoutFractionOfBarrel).toBeLessThanOrEqual(1);
       }
     }
-    // Pressure is a gate: an over-maximum candidate scores below every in-pressure one.
-    const overMax = result.powders.filter((candidate) => candidate.headroom < 0);
-    const inPressure = result.powders.filter((candidate) => candidate.headroom >= 0);
-    if (overMax.length > 0 && inPressure.length > 0) {
-      expect(Math.max(...overMax.map((candidate) => candidate.score)))
-        .toBeLessThan(Math.min(...inPressure.map((candidate) => candidate.score)));
-    }
-    // Burnout position from beyond the muzzle decreasing; in-pressure before over-maximum.
-    const firstOverMax = result.powders.findIndex((candidate) => candidate.headroom < 0);
-    if (firstOverMax >= 0) {
-      expect(result.powders.slice(firstOverMax).every((candidate) => candidate.headroom < 0)).toBe(true);
-    }
-    for (const group of [inPressure, overMax]) {
-      const positions = group.map((candidate) => candidate.burnoutFractionOfBarrel ?? 1 + candidate.burntFractionAtMuzzle);
-      expect(positions).toEqual([...positions].sort((a, b) => b - a));
-    }
+    // Pressure containment: no candidate over the cartridge maximum enters the ranking.
+    expect(result.powders.every((candidate) => candidate.headroom >= 0)).toBe(true);
+    // Burnout position from beyond the muzzle decreasing.
+    const positions = result.powders.map((candidate) => candidate.burnoutFractionOfBarrel ?? 1 + candidate.burntFractionAtMuzzle);
+    expect(positions).toEqual([...positions].sort((a, b) => b - a));
     const stocked = result.powders.find((candidate) => candidate.maker === first.maker && candidate.product === first.product);
     expect(stocked?.inStock).toBe(true);
   });

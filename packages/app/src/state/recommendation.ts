@@ -10,7 +10,7 @@ import { primerTypeFor } from './primer-types.ts';
  *
  * Every candidate powder is simulated at a probe charge — 110 % of the case volume filled by bulk
  * density — with the engine the user selected, and scored on what the simulation and the shelf can
- * say: pressure inside the cartridge maximum (a gate, never traded away), burn completion just
+ * say: pressure inside the cartridge maximum (over it, excluded outright), burn completion just
  * before the muzzle at that probe charge, a validated powder fit, and stock enough for a hundred
  * rounds — and the candidates are ordered by burnout position from beyond the muzzle (110 % of
  * the barrel) decreasing, inside that gate. The
@@ -200,9 +200,12 @@ export function recommend(request: RecommendationRequest): Recommendation {
       hasFit: powderFitFor(propellant.maker, propellant.product) !== undefined,
       inStock: item !== undefined && item.quantity >= ROUNDS_FOR_STOCK * chargeMass,
     };
+    // Pressure containment is hard: a candidate over the cartridge maximum at the probe charge
+    // never enters the ranking — the bar stay within the caliber's specifications.
+    if (candidate.headroom < 0) continue;
     candidates.push({ ...candidate, score: scoreCandidate(candidate) });
   }
-  // Burnout position from beyond the muzzle (110 % of the barrel) decreasing; in-pressure first.
+  // Burnout position from beyond the muzzle (110 % of the barrel) decreasing.
   const ordered = orderByBurnCompletion(candidates, (candidate) => ({
     burntFractionAtMuzzle: candidate.burntFractionAtMuzzle,
     burnoutFractionOfBarrel: candidate.burnoutFractionOfBarrel,
