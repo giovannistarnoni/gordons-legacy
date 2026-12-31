@@ -49,7 +49,9 @@ describe('Library', () => {
       { name: 'glock17_eng5_n340_115grain_xtp_PLUS-P.grtload', text: fixtureText('maintainer/glock17_eng5_n340_115grain_xtp_PLUS-P.grtload') },
       { name: 'broken.json', text: '{' },
     ]);
-    expect(outcome).toEqual({ unreadable: ['broken.json'], unsaved: [] });
+    expect(outcome.unreadable).toEqual(['broken.json']);
+    expect(outcome.unsaved).toEqual([]);
+    expect(outcome.imported.map((entry) => entry.name)).toEqual(['glock17_eng5_n340_115grain_xtp_PLUS-P']);
     expect(library.entries.map((entry) => entry.name)).toEqual(['glock17_eng5_n340_115grain_xtp_PLUS-P']);
   });
 
@@ -235,7 +237,9 @@ test('a load the storage refuses is reported apart from unreadable files, and th
     { name: 'b.grtload', text },
     { name: 'c.grtload', text },
   ]);
-  expect(outcome).toEqual({ unreadable: [], unsaved: ['b.grtload'] });
+  expect(outcome.unreadable).toEqual([]);
+  expect(outcome.unsaved).toEqual(['b.grtload']);
+  expect(outcome.imported.map((entry) => entry.name).sort()).toEqual(['a', 'c']);
   expect(library.entries.map((entry) => entry.name).sort()).toEqual(['a', 'c']);
 });
 

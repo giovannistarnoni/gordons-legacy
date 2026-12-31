@@ -100,9 +100,11 @@ export class Library {
   /**
    * Adds loads from files (`.grtload` or saved `.json`); says which couldn't be read and which the
    * storage refused. A GRT folder can come in at once, and one file that fails stops none of the others.
+   * The entries saved are returned too: the caller writes their files into the archive's documents
+   * folder, as a save does.
    */
   async importFiles(files: Array<{ name: string; text: string }>): Promise<ImportOutcome> {
-    const outcome: ImportOutcome = { unreadable: [], unsaved: [] };
+    const outcome: ImportOutcome = { unreadable: [], unsaved: [], imported: [] };
     for (const { name, text } of files) {
       const isGrt = name.toLowerCase().endsWith('.grtload');
       const result = isGrt ? importGrtLoad(text, { fileName: name }) : parseLoad(text);
@@ -111,7 +113,7 @@ export class Library {
         continue;
       }
       try {
-        await this.save(name.replace(/\.(grtload|json)$/i, ''), result.value);
+        outcome.imported.push(await this.save(name.replace(/\.(grtload|json)$/i, ''), result.value));
       } catch {
         outcome.unsaved.push(name);
       }
@@ -141,6 +143,8 @@ export interface ImportOutcome {
   unreadable: string[];
   /** Loads the browser's storage refused (unavailable or full). */
   unsaved: string[];
+  /** The entries the import saved, so their files can be archived too. */
+  imported: LibraryEntry[];
 }
 
 function newId(): string {

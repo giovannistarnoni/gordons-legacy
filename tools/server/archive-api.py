@@ -46,7 +46,8 @@ PORT = int(os.environ.get("PORT", "8787"))
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 # Document names are the load's name plus .json: letters, digits, spaces and the punctuation a
 # handloader types, no slashes and no leading dot, so the name can only ever be one file in the folder.
-NAME = re.compile(r"[A-Za-z0-9 ._()'\-]{1,120}\.json")
+# Comma included: European calibre names use it as a decimal separator (6,5 Creedmoor).
+NAME = re.compile(r"[A-Za-z0-9 ., _()'\-]{1,120}\.json")
 LOCK = threading.Lock()
 
 

@@ -836,12 +836,19 @@ export class AppShell extends LitElement {
     }
     for (const file of read.filter(isFirearm)) errors.push(...(await this.openFirearm(file.name, file.text)));
     const loads = read.filter((file) => !isComponent(file.name) && !isFirearm(file));
-    const { unreadable, unsaved } = await this.library.importFiles(loads);
+    const { unreadable, unsaved, imported } = await this.library.importFiles(loads);
     this.openErrors = [
       ...unreadable.map((name) => t('library.importFailed', { name })),
       ...unsaved.map((name) => t('library.importUnsaved', { name })),
       ...errors,
     ];
+    // An import is a save too: each imported load gets its file in the documents folder, as a
+    // saved load does, so the archive's folder holds what the library holds.
+    const archived = await Promise.all(imported.map((entry) => this.archiveLoad(entry.name, entry.load)));
+    if (archived.some((ok) => !ok)) {
+      this.lastArchiveError = this.context.t('documents.archiveFailed');
+      this.openErrors = [this.lastArchiveError, ...this.openErrors];
+    }
   }
 
   /** Reads the stores first: a backup taken before they were read held none of their entries (#32). */
@@ -889,12 +896,21 @@ export class AppShell extends LitElement {
   private async archiveSavedDocument(id: number): Promise<void> {
     const document = this.store.documents.find((candidate) => candidate.id === id);
     if (!document) return;
-    try {
-      await saveArchiveDocument(archiveFileName(document.name), serializeLoad(document.load));
+    if (await this.archiveLoad(document.name, document.load)) {
       this.openErrors = this.openErrors.filter((message) => message !== this.lastArchiveError);
-    } catch {
+    } else {
       this.lastArchiveError = this.context.t('documents.archiveFailed');
       this.openErrors = [this.lastArchiveError];
+    }
+  }
+
+  /** Writes one load's file into the documents folder. Returns whether it was written. */
+  private async archiveLoad(name: string, load: Load): Promise<boolean> {
+    try {
+      await saveArchiveDocument(archiveFileName(name), serializeLoad(load));
+      return true;
+    } catch {
+      return false;
     }
   }
 
