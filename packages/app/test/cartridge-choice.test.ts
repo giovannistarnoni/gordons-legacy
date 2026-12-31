@@ -51,6 +51,10 @@ describe('gun cartridge preselection', () => {
     expect(recommendationCaliberId('chosen', '308 Win.', communityComponents())).toBe('chosen');
     expect(recommendationCaliberId(undefined, undefined, communityComponents())).toBeUndefined();
     expect(recommendationCaliberId(undefined, '7.62 NATO', communityComponents())).toBeUndefined();
+    // A GRT-style parenthesized name names the cartridge before the parenthesis.
+    const rem = entry('.223 Rem.');
+    expect(matchingCaliber('.223 Rem. (5.56 x 45 NATO)', [rem])).toBe(rem);
+    expect(recommendationCaliberId(undefined, '.223 Rem. (5.56 x 45 NATO)', [rem])).toBe(rem.id);
   });
   it('matches explicit 9x19/Luger synonyms, including imported parenthesized names', () => {
     const luger = entry('9 mm Luger');

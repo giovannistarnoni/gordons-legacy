@@ -35,7 +35,10 @@ function identity(name: string): string {
   };
   // Parenthesized synonyms appear in imported GRT names; an explicit +P suffix stays distinct.
   if (normalized.includes('+p')) return normalized;
-  return aliases[normalized] ?? aliases[normalize(name.split('(')[0]!)] ?? normalized;
+  // The part before the parenthesis names the cartridge; the rest is a synonym
+  // (`.223 Rem. (5.56 x 45 NATO)` is the .223 Rem., not a distinct cartridge).
+  const stripped = normalize(name.split('(')[0]!);
+  return aliases[normalized] ?? aliases[stripped] ?? stripped;
 }
 
 /**
