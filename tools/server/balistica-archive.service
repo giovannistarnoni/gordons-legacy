@@ -9,6 +9,8 @@ RestartSec=2
 # Listens on 127.0.0.1:8787 only; Caddy proxies /api/* to it.
 Environment=ARCHIVE_DIR=/srv/balistica/archive
 Environment=DOCUMENTS_DIR=/srv/balistica/documents
+# LLM proxy upstream and key (LLM_UPSTREAM, LLM_API_KEY, LLM_MODEL); absent: the proxy answers 503.
+EnvironmentFile=-/etc/balistica/llm.env
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/srv/balistica/archive /srv/balistica/documents

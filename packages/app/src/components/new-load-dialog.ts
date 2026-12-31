@@ -138,6 +138,7 @@ export class NewLoadDialog extends LitElement {
             this.go('review');
           }}
           @close=${() => { this.recommendationOpen = false; }}
+          @open-settings=${() => this.dispatchEvent(new Event('open-settings', { bubbles: true }))}
         ></gl-recommendation-dialog>
       </dialog>`;
   }

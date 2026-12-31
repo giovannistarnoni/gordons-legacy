@@ -47,6 +47,7 @@ export interface ToolbarActions {
   setEngine: (id: string) => void;
   showAbout: () => void;
   showShortcuts: () => void;
+  showSettings: () => void;
 }
 
 /** The files the Open button accepts: loads, components, pressure traces and chronograph exports. */
@@ -114,6 +115,7 @@ export function toolbar(state: ToolbarState, actions: ToolbarActions, context: U
             ${Object.entries(LANGUAGE_NAMES).map(([code, name]) => html`<option value=${code} ?selected=${code === state.language}>${name}</option>`)}
           </select>
         </label>
+        <button class="tool" @click=${actions.showSettings}>${icon('settings')}<span>${t('toolbar.settings')}</span></button>
         <button class="tool" @click=${actions.showAbout}>${icon('info')}<span>${t('toolbar.about')}</span></button>
         <button class="tool" @click=${actions.showShortcuts}>${icon('help')}<span>${t('shortcuts.title')}</span></button>
       </div>

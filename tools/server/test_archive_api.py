@@ -8,6 +8,7 @@ import os
 import tempfile
 import threading
 import unittest
+import http.server
 from http.server import ThreadingHTTPServer
 
 _spec = importlib.util.spec_from_file_location("archive_api", os.path.join(os.path.dirname(__file__), "archive-api.py"))
@@ -59,6 +60,48 @@ class ArchiveApiTest(unittest.TestCase):
         self.assertEqual(status, 201)
         status, data = self.request("GET", "/api/documents/308%20Win.json")
         self.assertEqual((status, data), (200, b'{"format": "x"}'))
+
+    def test_llm_proxy_forwards_with_the_server_key_and_forced_model(self):
+        seen = {}
+
+        class UpstreamHandler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                seen["auth"] = self.headers.get("Authorization")
+                seen["body"] = json.loads(self.rfile.read(length))
+                payload = json.dumps({"choices": [{"message": {"content": '{"ranking": []}'}}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, *args):
+                pass
+
+        upstream = ThreadingHTTPServer(("127.0.0.1", 0), UpstreamHandler)
+        thread = threading.Thread(target=upstream.serve_forever, daemon=True)
+        thread.start()
+        os.environ["LLM_UPSTREAM"] = f"http://127.0.0.1:{upstream.server_address[1]}/v1"
+        os.environ["LLM_API_KEY"] = "server-secret"
+        os.environ["LLM_MODEL"] = "forced-model"
+        try:
+            status, data = self.request("POST", "/api/llm/chat/completions",
+                                        json.dumps({"model": "client-model", "messages": [{"role": "user", "content": "hi"}]}),
+                                        {"Content-Type": "application/json"})
+        finally:
+            upstream.shutdown()
+            upstream.server_close()
+        self.assertEqual(status, 200)
+        self.assertEqual(seen["auth"], "Bearer server-secret")
+        self.assertEqual(seen["body"]["model"], "forced-model")
+        self.assertEqual(json.loads(data)["choices"][0]["message"]["content"], '{"ranking": []}')
+
+    def test_llm_proxy_without_upstream_answers_503(self):
+        os.environ.pop("LLM_UPSTREAM", None)
+        status, _ = self.request("POST", "/api/llm/chat/completions",
+                                 json.dumps({"messages": []}), {"Content-Type": "application/json"})
+        self.assertEqual(status, 503)
 
     def test_oversized_declaration_is_refused_without_reading(self):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)

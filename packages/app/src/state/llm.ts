@@ -18,6 +18,17 @@ export interface LlmSettings {
 
 const STORAGE_KEY = 'gordons-legacy.llm';
 
+/**
+ * The server's own AI: the archive API proxies to the LLM upstream configured on the server
+ * (Strata on the LAN), so the key never reaches the browser. The empty key is the point — the
+ * proxy adds its own. Local settings, when the user saved some, take precedence over this.
+ */
+export const SERVER_LLM: LlmSettings = {
+  endpoint: '/api/llm',
+  model: 'qwen4-35b-a3b-ad-uncensored-q4_k_m',
+  apiKey: '',
+};
+
 export function loadLlmSettings(storage: Storage | undefined): LlmSettings | undefined {
   try {
     const saved: unknown = JSON.parse(storage?.getItem(STORAGE_KEY) ?? 'null');
@@ -35,6 +46,15 @@ export function saveLlmSettings(storage: Storage | undefined, settings: LlmSetti
     storage?.setItem(STORAGE_KEY, JSON.stringify(settings));
   } catch {
     // Storage blocked: the settings hold for the session only.
+  }
+}
+
+/** Drops the saved API settings, so the server's own AI (SERVER_LLM) is used again. */
+export function clearLlmSettings(storage: Storage | undefined): void {
+  try {
+    storage?.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage blocked: nothing was saved to drop.
   }
 }
 
@@ -73,7 +93,11 @@ export async function rankWithLlm(
   try {
     response = await fetchImpl(`${settings.endpoint.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${settings.apiKey}` },
+      // An empty key is the server proxy's: it adds the upstream key itself.
+      headers: {
+        'content-type': 'application/json',
+        ...(settings.apiKey === '' ? {} : { authorization: `Bearer ${settings.apiKey}` }),
+      },
       body: JSON.stringify({
         model: settings.model,
         temperature: 0,

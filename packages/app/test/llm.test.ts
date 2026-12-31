@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadLlmSettings, rankWithLlm, saveLlmSettings, type LlmSettings } from '../src/state/llm.ts';
+import { clearLlmSettings, loadLlmSettings, rankWithLlm, saveLlmSettings, SERVER_LLM, type LlmSettings } from '../src/state/llm.ts';
 import type { PowderCandidate, Recommendation } from '../src/state/recommendation.ts';
 
 const settings: LlmSettings = { endpoint: 'https://example.test/v1/', model: 'test-model', apiKey: 'secret' };
@@ -41,6 +41,13 @@ describe('LLM settings', () => {
     expect(loadLlmSettings(fakeStorage({ 'gordons-legacy.llm': JSON.stringify({ endpoint: 'x' }) }))).toBeUndefined();
     expect(loadLlmSettings(undefined)).toBeUndefined();
   });
+
+  it('clearing drops the saved settings so the server AI is used again', () => {
+    const storage = fakeStorage();
+    saveLlmSettings(storage, settings);
+    clearLlmSettings(storage);
+    expect(loadLlmSettings(storage)).toBeUndefined();
+  });
 });
 
 describe('rankWithLlm', () => {
@@ -63,6 +70,17 @@ describe('rankWithLlm', () => {
     expect(ranked?.map((item) => `${item.maker} ${item.product}`)).toEqual(['Norma N140', 'Hodgdon H4350']);
     expect(ranked?.[0]?.reason).toBe('Fitted and in stock.');
     expect(ranked?.[1]?.reason).toBeUndefined();
+  });
+
+  it('sends the server proxy no key of its own: the proxy adds the upstream one', async () => {
+    let seen: { url: string; init: RequestInit } | undefined;
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      seen = { url, init };
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ ranking: [{ id: 'Hodgdon|H4350' }] }) } }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    expect(await rankWithLlm(SERVER_LLM, recommendation, fetchImpl)).toBeDefined();
+    expect(seen?.url).toBe('/api/llm/chat/completions');
+    expect((seen?.init.headers as Record<string, string>).authorization).toBeUndefined();
   });
 
   it('sends only the pre-computed numbers, with the key in the header', async () => {

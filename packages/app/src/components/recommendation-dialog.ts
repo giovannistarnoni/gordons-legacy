@@ -2,7 +2,7 @@ import { html, LitElement, nothing } from 'lit';
 import type { Engine } from '@gordons-legacy/engine';
 import type { ComponentEntry } from '../state/components.ts';
 import type { StockItem } from '../state/inventory.ts';
-import { loadLlmSettings, rankWithLlm, saveLlmSettings, type LlmRankedCandidate, type LlmSettings } from '../state/llm.ts';
+import { loadLlmSettings, rankWithLlm, SERVER_LLM, type LlmRankedCandidate, type LlmSettings } from '../state/llm.ts';
 import { recommend, type PowderCandidate, type Recommendation } from '../state/recommendation.ts';
 import type { UiContext } from './context.ts';
 
@@ -19,7 +19,7 @@ export class RecommendationDialog extends LitElement {
     engine: { attribute: false }, caliberId: { attribute: false }, projectileId: { attribute: false },
     barrelLength: { attribute: false }, context: { attribute: false },
     busy: { state: true }, rankedByAi: { state: true }, aiFailed: { state: true },
-    settings: { state: true }, showSettings: { state: true },
+    settings: { state: true },
   };
 
   declare open: boolean;
@@ -34,7 +34,6 @@ export class RecommendationDialog extends LitElement {
   declare rankedByAi: boolean;
   declare aiFailed: boolean;
   declare settings: LlmSettings | undefined;
-  declare showSettings: boolean;
   private recommendation: Recommendation | undefined;
   private aiRanked: LlmRankedCandidate[] | undefined;
 
@@ -47,7 +46,6 @@ export class RecommendationDialog extends LitElement {
     this.busy = false;
     this.rankedByAi = false;
     this.aiFailed = false;
-    this.showSettings = false;
   }
 
   protected override createRenderRoot(): HTMLElement { return this; }
@@ -85,10 +83,10 @@ export class RecommendationDialog extends LitElement {
     });
   }
 
-  private askAi = async (): Promise<void> => {
-    if (!this.settings || !this.recommendation) return;
+  private askAi = async (settings: LlmSettings = this.settings ?? SERVER_LLM): Promise<void> => {
+    if (!this.recommendation) return;
     this.busy = true;
-    const ranked = await rankWithLlm(this.settings, this.recommendation);
+    const ranked = await rankWithLlm(settings, this.recommendation);
     this.busy = false;
     if (ranked) {
       this.aiRanked = ranked;
@@ -99,18 +97,10 @@ export class RecommendationDialog extends LitElement {
     }
   };
 
-  private saveSettings = (event: SubmitEvent): void => {
-    event.preventDefault();
-    const form = event.target as HTMLFormElement;
-    const settings: LlmSettings = {
-      endpoint: (form.elements.namedItem('endpoint') as HTMLInputElement).value.trim(),
-      model: (form.elements.namedItem('model') as HTMLInputElement).value.trim(),
-      apiKey: (form.elements.namedItem('apiKey') as HTMLInputElement).value.trim(),
-    };
-    if (!settings.endpoint || !settings.model || !settings.apiKey) return;
-    saveLlmSettings(globalThis.localStorage, settings);
-    this.settings = settings;
-    this.showSettings = false;
+  /** The API fields live in the application's settings (toolbar); close and open that instead. */
+  private openSettings = (): void => {
+    this.close();
+    this.dispatchEvent(new Event('open-settings', { bubbles: true }));
   };
 
   private pick(candidate: PowderCandidate): void {
@@ -134,20 +124,14 @@ export class RecommendationDialog extends LitElement {
         ${!this.recommendation ? html`<p class="empty-message">${t('recommendation.noInputs')}</p>` : html`
           <p class="note">${t('recommendation.probe', { fill: String(Math.round(this.recommendation.probeFill * 100)) })}</p>
           ${this.settings === undefined
-            ? html`<p><button @click=${() => { this.showSettings = !this.showSettings; }}>${t('recommendation.configureAi')}</button></p>`
+            ? html`<p>
+                <button @click=${() => void this.askAi(SERVER_LLM)} ?disabled=${this.busy}>${this.busy ? t('recommendation.asking') : t('recommendation.askServer')}</button>
+                <button @click=${this.openSettings}>${t('recommendation.configureAi')}</button>
+              </p>`
             : html`<p>
-                <button @click=${this.askAi} ?disabled=${this.busy}>${this.busy ? t('recommendation.asking') : t('recommendation.askAi')}</button>
-                <button @click=${() => { this.showSettings = !this.showSettings; }}>${t('recommendation.configureAi')}</button>
+                <button @click=${() => void this.askAi()} ?disabled=${this.busy}>${this.busy ? t('recommendation.asking') : t('recommendation.askAi')}</button>
+                <button @click=${this.openSettings}>${t('recommendation.configureAi')}</button>
               </p>`}
-          ${this.showSettings ? html`<form class="recommendation-settings" @submit=${this.saveSettings}>
-            <label>${t('recommendation.endpoint')}
-              <input name="endpoint" type="url" required .value=${this.settings?.endpoint ?? ''} /></label>
-            <label>${t('recommendation.model')}
-              <input name="model" type="text" required .value=${this.settings?.model ?? ''} /></label>
-            <label>${t('recommendation.apiKey')}
-              <input name="apiKey" type="password" autocomplete="off" required .value=${this.settings?.apiKey ?? ''} /></label>
-            <button type="submit">${t('recommendation.saveSettings')}</button>
-          </form>` : nothing}
           ${this.rankedByAi ? html`<p class="note">${t('recommendation.rankedByAi')}</p>` : nothing}
           ${this.aiFailed ? html`<p class="warning" role="status">${t('recommendation.aiFailed')}</p>` : nothing}
           ${powders.length === 0

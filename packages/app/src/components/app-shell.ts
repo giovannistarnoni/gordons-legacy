@@ -48,6 +48,7 @@ import './close-document-dialog.ts';
 import type { CloseDocumentAction } from './close-document-dialog.ts';
 import './new-load-dialog.ts';
 import './shortcuts-dialog.ts';
+import './settings-dialog.ts';
 import { cloneSources } from '../state/load-copy.ts';
 import type { DocumentHeading } from './document-heading.ts';
 import { documentShortcut, isTextEntry } from '../state/keyboard-shortcuts.ts';
@@ -82,6 +83,7 @@ export class AppShell extends LitElement {
     closeError: { state: true },
     newLoadOpen: { state: true },
     shortcutsOpen: { state: true },
+    settingsOpen: { state: true },
     archiveOpen: { state: true },
   };
 
@@ -119,6 +121,7 @@ export class AppShell extends LitElement {
   declare closeError: string;
   declare newLoadOpen: boolean;
   declare shortcutsOpen: boolean;
+  declare settingsOpen: boolean;
   /** Whether the archive dialog is open: the loads kept as files on the server (archive-dialog.ts). */
   declare archiveOpen: boolean;
   /** The browser's storage, or nothing when the browser refuses it (browser-storage.ts). */
@@ -156,6 +159,7 @@ export class AppShell extends LitElement {
     this.batchBusy = false;
     this.batchError = '';
     this.shortcutsOpen = false;
+    this.settingsOpen = false;
     // The dedication and safety notice open on a browser's first visit, over an example load, so that the
     // tool shows what it does instead of an empty page (#29).
     this.aboutOpen = remembered(this.storage, WELCOME_SEEN_KEY) === null;
@@ -248,6 +252,7 @@ export class AppShell extends LitElement {
           setEngine: (id) => this.setEngine(id),
           showAbout: () => (this.aboutOpen = true),
           showShortcuts: () => (this.shortcutsOpen = true),
+          showSettings: () => (this.settingsOpen = true),
         },
         this.context,
       )}
@@ -336,6 +341,7 @@ export class AppShell extends LitElement {
         .loading=${this.publishedGuns === undefined}
         @load-firearms=${() => { if (this.publishedGuns === undefined) void this.readPublishedGuns(); }}
         @create-load=${(event: CustomEvent<Load>) => this.createDocument(event.detail)}
+        @open-settings=${() => (this.settingsOpen = true)}
         @close=${() => (this.newLoadOpen = false)}></gl-new-load-dialog>
       <gl-archive-dialog
         .open=${this.archiveOpen}
@@ -343,6 +349,8 @@ export class AppShell extends LitElement {
         @close-dialog=${() => (this.archiveOpen = false)}
         @open-document=${(event: CustomEvent<string>) => void this.openArchivedDocument(event.detail)}
       ></gl-archive-dialog>
+      <gl-settings-dialog .open=${this.settingsOpen} .context=${this.context}
+        @close=${() => (this.settingsOpen = false)}></gl-settings-dialog>
       <gl-shortcuts-dialog .open=${this.shortcutsOpen} .enabled=${this.settings.keyboardShortcuts} .context=${this.context}
         @shortcuts-change=${(event: CustomEvent<boolean>) => {
           this.settings = { ...this.settings, keyboardShortcuts: event.detail };

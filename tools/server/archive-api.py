@@ -34,6 +34,8 @@ import json
 import os
 import re
 import threading
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlparse
@@ -45,6 +47,13 @@ PORT = int(os.environ.get("PORT", "8787"))
 # A load or a record is a few kilobytes, photos included; 8 MiB is room to spare and a bound, so a
 # declared length is never read without limit into memory.
 MAX_BODY = 8 * 1024 * 1024
+# The LLM proxy (POST /api/llm/chat/completions) forwards a ranking request to an
+# OpenAI-compatible upstream whose key lives only in this server's environment (LLM_API_KEY,
+# from /etc/balistica/llm.env): the browser calls the proxy and never sees the key. An
+# unconfigured upstream (LLM_UPSTREAM unset) answers 503 and the app falls back to its local
+# ranking. LLM_MODEL, when set, replaces whatever model the client asked for.
+LLM_MAX_BODY = 1024 * 1024
+LLM_TIMEOUT = 120
 
 # Record ids are the app's UUIDs; the check also keeps a path out of the file system.
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -185,6 +194,51 @@ class ArchiveHandler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "no record stored under that id"})
             return self._json(200, record)
         return self._json(404, {"error": "not found"})
+
+    def do_POST(self):
+        parts = _parts(self.path)
+        if parts == ["api", "llm", "chat", "completions"]:
+            return self._llm_chat()
+        return self._json(404, {"error": "not found"})
+
+    def _llm_chat(self):
+        """Forwards one chat-completions request to the configured upstream, key server-side.
+
+        Only the shape the app sends is forwarded: a JSON body with a `messages` list. The
+        upstream's status and body come back verbatim, so the app's own validation of the answer
+        (known candidate ids only) still decides what it trusts.
+        """
+        upstream = os.environ.get("LLM_UPSTREAM", "").rstrip("/")
+        if not upstream:
+            return self._json(503, {"error": "the LLM upstream is not configured on this server"})
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            return self._json(400, {"error": "a JSON body is required"})
+        if length <= 0 or length > LLM_MAX_BODY:
+            return self._json(413, {"error": "the body is larger than the LLM proxy accepts"})
+        try:
+            payload = json.loads(self.rfile.read(length))
+        except (ValueError, json.JSONDecodeError):
+            return self._json(400, {"error": "a JSON body is required"})
+        if not isinstance(payload, dict) or not isinstance(payload.get("messages"), list):
+            return self._json(400, {"error": "a chat request with messages is required"})
+        if os.environ.get("LLM_MODEL"):
+            payload["model"] = os.environ["LLM_MODEL"]
+        headers = {"Content-Type": "application/json"}
+        if os.environ.get("LLM_API_KEY"):
+            headers["Authorization"] = f"Bearer {os.environ['LLM_API_KEY']}"
+        request = urllib.request.Request(
+            upstream + "/chat/completions", data=json.dumps(payload).encode("utf-8"),
+            headers=headers, method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=LLM_TIMEOUT) as response:
+                return self._send(response.status, response.read(), "application/json")
+        except urllib.error.HTTPError as error:
+            return self._send(error.code, error.read(), "application/json")
+        except (urllib.error.URLError, OSError, TimeoutError):
+            return self._json(502, {"error": "the LLM upstream did not answer"})
 
     def do_PUT(self):
         parts = _parts(self.path)
