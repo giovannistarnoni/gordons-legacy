@@ -70,12 +70,11 @@ export function calibrateToVelocity(load: Load, muzzleVelocity: number, engine: 
     }
     const next = evaluate(withPowder(nextK, nextBa), engine);
     simulations++;
-    // GRT stops at a step without a 10 %-of-peak time; R1 has none whenever its pressure starts at
+    // A step without a 10 %-of-peak time is not taken, but it does not end the search: the finer
+    // steps may still find one (the time is knife-edge when the start pressure sits near 10 % of
+    // the peak, as the charge search already allows). R1 has none whenever its pressure starts at
     // a tenth of its peak, so for another engine a step need only simulate.
-    if (!next || (engine === grtTraditional && next.tenPercentPeakTime === undefined)) {
-      limited = true;
-      return false;
-    }
+    if (!next || (engine === grtTraditional && next.tenPercentPeakTime === undefined)) return false;
     k = nextK;
     ba = nextBa;
     state = next;
@@ -91,7 +90,23 @@ export function calibrateToVelocity(load: Load, muzzleVelocity: number, engine: 
       if (velocity(state) < target) step(1, factor);
     }
   }
-  return { load: withPowder(k, ba), simulation: state, reached: !limited };
+  // Reached when the velocity matches, or when one more finest step would cross the target or be
+  // refused: the target then falls between two steps, and the search is as close as its steps allow.
+  // A search that never took a step, or whose finest step would still come closer, has not reached it.
+  let reached = !limited && velocity(state) === target;
+  if (!reached && !limited && velocity(state) !== target) {
+    const direction: 1 | -1 = target < velocity(state) ? -1 : 1;
+    const finest = VELOCITY_STEPS[VELOCITY_STEPS.length - 1]!;
+    const nextK = k + direction * k0 * finest;
+    const nextBa = ba + direction * ba0 * finest;
+    const withinBound = Math.abs(1 - k0 / nextK) < MAXIMUM_CHANGE && Math.abs(1 - ba0 / nextBa) < MAXIMUM_CHANGE;
+    const next = withinBound ? evaluate(withPowder(nextK, nextBa), engine) : undefined;
+    reached =
+      next === undefined ||
+      (engine === grtTraditional && next.tenPercentPeakTime === undefined) ||
+      Math.sign(velocity(next) - target) !== Math.sign(velocity(state) - target);
+  }
+  return { load: withPowder(k, ba), simulation: state, reached };
 }
 
 /**

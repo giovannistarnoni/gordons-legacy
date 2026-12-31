@@ -31,6 +31,16 @@ describe('calibrateToVelocity', () => {
     expect(kChange).toBeCloseTo(baChange, 12);
   });
 
+  it('carries on with finer steps when a coarse one loses the 10 %-of-peak time', () => {
+    // With the start pressure raised to 180 bar, near 10 % of the peak, a 1 % step down loses the
+    // 10 %-of-peak time while a 0.5 % step keeps it: the search must still reach 407.0 m/s.
+    const raised: Load = { ...load(), projectile: { ...load().projectile, shotStartPressure: 180 * 1e5 } };
+    const calibration = calibrateToVelocity(raised, 407)!;
+    expect(calibration.reached).toBe(true);
+    expect(Math.round(calibration.simulation.muzzleVelocity * 10) / 10).toBe(407);
+    expect(calibration.load.propellant.burnModel.vivacity / raised.propellant.burnModel.vivacity).toBeCloseTo(0.995, 3);
+  });
+
   it('stops at GRT\'s 4.5 % bound when the velocity is out of reach', () => {
     const calibration = calibrateToVelocity(load(), 600)!;
     expect(calibration.reached).toBe(false);

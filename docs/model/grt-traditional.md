@@ -302,11 +302,15 @@ searches over full simulations:
   the charge (more powder shortens the lead time) while the lead time hasn't crossed the target and
   the result is valid; on overshoot, step back once.
 
-Gordon's Legacy (`calibration.ts`) follows these searches. It differs on purpose in two places: a
+Gordon's Legacy (`calibration.ts`) follows these searches. It differs on purpose in three places: a
 charge step that loses the lead time is not taken, and the finer steps continue, where GRT's search
-would stop; and a k/Ba step that would cross the ±4.5 % bound is not taken (GRT checks the bound before
-stepping, so its last step can cross it). The charge search counts as reached when one more 0.01-grain
-step would cross the target.
+would stop; a k/Ba step that would cross the ±4.5 % bound is not taken (GRT checks the bound before
+stepping, so its last step can cross it); and a k/Ba step without a 10 %-of-peak time is not taken but
+does not end the search either — the finer steps continue, as with the charge search (the time is
+knife-edge when the start pressure sits near 10 % of the peak, so a coarse step can lose it while a
+finer one keeps it). The velocity search counts as reached when the rounded velocity matches, or when
+one more finest step would cross the target or be refused. The charge search counts as reached when one
+more 0.01-grain step would cross the target.
 
 ## Inputs outside the model (Gordon's Legacy)
 
