@@ -9,7 +9,7 @@ const entries = communityComponents();
 const projectileEntry = entries.find((entry) => entry.kind === 'projectile')!;
 if (projectileEntry.kind !== 'projectile') throw new Error('Missing fixture');
 const powders = entries.flatMap((entry) => (entry.kind === 'propellant' ? [entry.value] : []));
-// The burnout ≥ 85 % filter can empty a fixture caliber: use the first one that still yields candidates.
+// The burnout ≥ 80 % filter can empty a fixture caliber: use the first one that still yields candidates.
 const caliberEntry = entries.find((entry) => entry.kind === 'caliber'
   && recommend({ caliber: entry.value, barrelLength: 0.61, projectile: projectileEntry.value, engine: grtTraditional, powders, stock: [] }).powders.length > 0)!;
 if (caliberEntry.kind !== 'caliber') throw new Error('Missing fixture');
@@ -68,8 +68,10 @@ describe('recommend', () => {
       // Velocity and pressure are reported at the maximum dose, never over Pmax.
       expect(candidate.maxPressure).toBeLessThanOrEqual(caliberEntry.value.maxPressure);
       expect(candidate.headroom).toBeGreaterThanOrEqual(0);
-      // Burnt below 90 % by the muzzle at the probe charge is discarded.
-      expect(candidate.burntFractionAtMuzzle).toBeGreaterThanOrEqual(0.9);
+      // Still burning at the muzzle with less than 95 % burnt is discarded.
+      if (candidate.burnoutFractionOfBarrel === undefined) {
+        expect(candidate.burntFractionAtMuzzle).toBeGreaterThanOrEqual(0.95);
+      }
       expect(candidate.burntFractionAtMuzzle).toBeLessThanOrEqual(1);
       if (candidate.burnoutFractionOfBarrel !== undefined) {
         expect(candidate.burnoutFractionOfBarrel).toBeGreaterThan(0);
@@ -104,9 +106,10 @@ describe('recommend', () => {
     // Headroom at the maximum dose ascending to the whole percent (closest to Pmax first).
     const headrooms = result.powders.map((candidate) => Math.round(candidate.headroom * 100));
     expect(headrooms).toEqual([...headrooms].sort((a, b) => a - b));
-    // Burnout before 85 % of the barrel is excluded; still burning at the muzzle stays.
+    // Burnout before 80 % of the barrel is excluded; still burning at the muzzle stays when ≥ 95 % is burnt.
     for (const candidate of result.powders) {
-      if (candidate.burnoutFractionOfBarrel !== undefined) expect(candidate.burnoutFractionOfBarrel).toBeGreaterThanOrEqual(0.85);
+      if (candidate.burnoutFractionOfBarrel !== undefined) expect(candidate.burnoutFractionOfBarrel).toBeGreaterThanOrEqual(0.8);
+      else expect(candidate.burntFractionAtMuzzle).toBeGreaterThanOrEqual(0.95);
     }
     const stocked = result.powders.find((candidate) => candidate.maker === first.maker && candidate.product === first.product);
     expect(stocked?.inStock).toBe(true);
