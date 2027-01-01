@@ -1,6 +1,12 @@
-import { LOAD_FORMAT, LOAD_SCHEMA_VERSION, parseLoad, type CaliberDefinition, type Firearm, type Projectile, type Propellant } from '@gordons-legacy/formats';
+import { LOAD_FORMAT, LOAD_SCHEMA_VERSION, parseLoad, units, type CaliberDefinition, type Firearm, type Projectile, type Propellant } from '@gordons-legacy/formats';
 import type { MessageKey } from '../i18n/i18n.ts';
 import type { QuantityKind } from '../units/units.ts';
+
+/**
+ * The powder temperature the guided flow starts from: 15 °C, in SI. It is a starting
+ * point the user can change, not a measured value; every other input stays empty.
+ */
+export const DEFAULT_TEMPERATURE_K = units.celsiusToKelvin(15);
 
 /** Required numeric inputs, in SI; the creation dialog supplies no example-load defaults. */
 export interface NewLoadValues {

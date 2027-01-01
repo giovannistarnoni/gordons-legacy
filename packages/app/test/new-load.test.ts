@@ -4,7 +4,7 @@ import { communityComponents } from '../src/state/components.ts';
 import { DocumentStore } from '../src/state/documents.ts';
 import { exampleLoad } from '../src/state/example-load.ts';
 import { cloneSources } from '../src/state/load-copy.ts';
-import { caliberValues, createLoad, type NewLoadValues } from '../src/state/new-load.ts';
+import { caliberValues, createLoad, DEFAULT_TEMPERATURE_K, type NewLoadValues } from '../src/state/new-load.ts';
 import { loadSettings } from '../src/state/settings.ts';
 
 const fixture = exampleLoad({ title: 'Fixture', note: '' })!;
@@ -21,6 +21,9 @@ const values: NewLoadValues = {
 };
 
 describe('new document creation', () => {
+  it('defaults the guided flow powder temperature to 15 °C', () => {
+    expect(DEFAULT_TEMPERATURE_K).toBe(288.15);
+  });
   it('uses the selected catalogue capacity without treating maximum overall length as a load setting', () => {
     const selected = { ...definition, typicalCaseCapacity: 2e-6 };
     expect(caliberValues(selected).caseCapacity).toBe(selected.typicalCaseCapacity);

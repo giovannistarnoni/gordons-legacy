@@ -5,7 +5,7 @@ import { originLabel, type ComponentEntry } from '../state/components.ts';
 import { caliberChoices, calibersFromLoads, compatibleProjectiles, matchingCaliber, recommendationCaliberId } from '../state/cartridge-choice.ts';
 import { firearmLabel } from '../state/firearms.ts';
 import { copyLoadInputs, type CloneSource } from '../state/load-copy.ts';
-import { caliberValues, createLoad, NEW_LOAD_FIELDS, type NewLoadValues } from '../state/new-load.ts';
+import { caliberValues, createLoad, DEFAULT_TEMPERATURE_K, NEW_LOAD_FIELDS, type NewLoadValues } from '../state/new-load.ts';
 import { orderByBurnCompleteness, recommend, type PowderOrderInfo } from '../state/recommendation.ts';
 import { displayUnit, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
@@ -86,14 +86,13 @@ export class NewLoadDialog extends LitElement {
     if (changed.has('open') && this.open) {
       this.choices = [...calibersFromLoads(this.sources), ...this.entries];
       this.selected = {};
-      this.values = {};
+      this.resetValues();
       this.title = '';
       this.firearm = undefined;
       this.clone = undefined;
       this.gunCartridge = undefined;
       this.changingCartridge = false;
       this.recommendationOpen = false;
-      this.enteredValues.clear();
       this.go('start');
     }
   }
@@ -181,8 +180,7 @@ export class NewLoadDialog extends LitElement {
         this.firearm = undefined;
         this.gunCartridge = undefined;
         this.selected = {};
-        this.values = {};
-        this.enteredValues.clear();
+        this.resetValues();
         this.go('caliber');
       })}
     </div>`;
@@ -217,8 +215,8 @@ export class NewLoadDialog extends LitElement {
         detail: [firearm.cartridge, `${t('field.barrelLength')}: ${quantity(firearm.barrel.length, 'barrelLength')}`].filter(Boolean).join(' · '),
         origin: firearm.source?.kind === 'published' ? `${t('firearm.published')} · ${firearm.source.publisher ?? ''}` : t('components.yours'),
         choose: () => {
-          this.firearm = firearm; this.selected = {}; this.values = {};
-          this.enteredValues.clear();
+          this.firearm = firearm; this.selected = {};
+          this.resetValues();
           this.gunCartridge = firearm.cartridge?.trim() || undefined;
           this.changingCartridge = false;
           this.fill({ barrelLength: firearm.barrel.length });
@@ -379,8 +377,7 @@ export class NewLoadDialog extends LitElement {
       this.changingCartridge = false;
       if (this.selected.caliber !== entry.id) {
         this.selected = {};
-        this.values = {};
-        this.enteredValues.clear();
+        this.resetValues();
         this.fill({ barrelLength: this.firearm?.barrel.length, ...caliberValues(entry.value) });
       }
     } else if (entry.kind === 'projectile' && this.selected.projectile !== entry.id) {
@@ -392,6 +389,13 @@ export class NewLoadDialog extends LitElement {
     }
     this.selected = { ...this.selected, [entry.kind]: entry.id };
     this.go(entry.kind === 'caliber' ? 'projectile' : entry.kind === 'projectile' ? 'propellant' : 'review');
+  }
+
+  /** Start the load's numeric inputs over, keeping only the default powder temperature. */
+  private resetValues(): void {
+    this.values = {};
+    this.enteredValues.clear();
+    this.fill({ temperature: DEFAULT_TEMPERATURE_K });
   }
 
   /** Only a selected source supplies values; missing fields never inherit another component's data. */
