@@ -1,6 +1,6 @@
 import type { CaliberDefinition, Load, Projectile, Propellant } from '@gordons-legacy/formats';
 import { html, LitElement, nothing } from 'lit';
-import { byCombinedFactor, powderFactors } from '../analysis/powder-factors.ts';
+import { byCombinedFactor, powderFactors, powdersNearBrp } from '../analysis/powder-factors.ts';
 import { icon } from '../icons/icons.ts';
 import { originLabel, type ComponentEntry, type ComponentLibrary, type ComponentSource } from '../state/components.ts';
 import { displayUnit } from '../units/units.ts';
@@ -100,12 +100,15 @@ export class ComponentPicker extends LitElement {
   private renderPowders() {
     const { t, number } = this.context;
     const own = powderFactors(this.load.propellant).combined;
-    const rows = this.entries
+    const textFiltered = this.entries
       .filter((entry): entry is PowderEntry => entry.kind === 'propellant')
-      .map((entry) => ({ entry, factors: powderFactors(entry.value) }))
-      .filter(({ entry }) => matches(this.filter, `${entry.value.maker} ${entry.value.product} ${entry.value.lot} ${entry.source.author}`))
-      .filter(({ factors }) => !this.similarOnly || Math.abs(factors.combined / own - 1) <= this.tolerance)
-      .sort((a, b) => byCombinedFactor(a.factors, b.factors));
+      .filter((entry) => matches(this.filter, `${entry.value.maker} ${entry.value.product} ${entry.value.lot} ${entry.source.author}`));
+    const rows = this.similarOnly
+      ? powdersNearBrp(textFiltered.map((entry) => entry.value), this.load.propellant, this.tolerance)
+          .map(({ propellant, factors }) => ({ entry: textFiltered.find((entry) => entry.value === propellant)!, factors }))
+      : textFiltered
+          .map((entry) => ({ entry, factors: powderFactors(entry.value) }))
+          .sort((a, b) => byCombinedFactor(a.factors, b.factors));
     return html`
       <div class="picker-options">
         <label>

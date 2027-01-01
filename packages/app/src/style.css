@@ -2319,6 +2319,12 @@ dialog.components-dialog {
   overflow: auto;
 }
 
+/* The parametric powder search (powder-search-dialog.ts): wide, scrollable inside. */
+dialog.powder-search-dialog {
+  width: min(62rem, calc(100vw - 2rem));
+  max-width: none;
+}
+
 /* The shooting diary (shooting-log-dialog.ts): wide, scrollable inside. */
 dialog.shooting-log-dialog {
   width: min(62rem, calc(100vw - 2rem));

@@ -52,6 +52,7 @@ import './shortcuts-dialog.ts';
 import './settings-dialog.ts';
 import './stock-dialog.ts';
 import './components-dialog.ts';
+import './powder-search-dialog.ts';
 import './shooting-log-dialog.ts';
 import { cloneSources } from '../state/load-copy.ts';
 import type { DocumentHeading } from './document-heading.ts';
@@ -91,6 +92,7 @@ export class AppShell extends LitElement {
     archiveOpen: { state: true },
     stockOpen: { state: true },
     componentsOpen: { state: true },
+    powderSearchOpen: { state: true },
     shootingOpen: { state: true },
   };
 
@@ -135,6 +137,8 @@ export class AppShell extends LitElement {
   declare stockOpen: boolean;
   /** Whether the powders-and-projectiles browser is open (components-dialog.ts). */
   declare componentsOpen: boolean;
+  /** Whether the parametric powder search is open (powder-search-dialog.ts). */
+  declare powderSearchOpen: boolean;
   /** Whether the shooting diary is open (shooting-log-dialog.ts). */
   declare shootingOpen: boolean;
   /** The browser's storage, or nothing when the browser refuses it (browser-storage.ts). */
@@ -172,6 +176,7 @@ export class AppShell extends LitElement {
     this.archiveOpen = false;
     this.stockOpen = false;
     this.componentsOpen = false;
+    this.powderSearchOpen = false;
     this.shootingOpen = false;
     this.batchBusy = false;
     this.batchError = '';
@@ -269,6 +274,7 @@ export class AppShell extends LitElement {
           toggleView: (view) => this.toggleView(view),
           showStock: () => (this.stockOpen = true),
           showComponents: () => (this.componentsOpen = true),
+          showPowderSearch: () => (this.powderSearchOpen = true),
           showShooting: () => (this.shootingOpen = true),
           setUnits: (system) => this.setUnits(system),
           customizeUnits: () => (this.unitsOpen = true),
@@ -384,6 +390,8 @@ export class AppShell extends LitElement {
         @save-component=${(event: CustomEvent<ComponentEntry>) => void this.components.save(event.detail)}
         @remove-component=${(event: CustomEvent<string>) => void this.components.remove(event.detail)}
         @close=${() => (this.componentsOpen = false)}></gl-components-dialog>
+      <gl-powder-search-dialog .open=${this.powderSearchOpen} .entries=${this.components.entries} .context=${this.context}
+        @close=${() => (this.powderSearchOpen = false)}></gl-powder-search-dialog>
       <gl-shooting-log-dialog .open=${this.shootingOpen} .sessions=${this.shooting.entries} .loads=${this.library.entries} .firearms=${this.firearms.entries} .context=${this.context}
         @save-session=${(event: CustomEvent<Omit<ShootingSession, 'id' | 'updatedAt'> & { id?: string; revision?: string }>) => void this.keepSession(() => this.shooting.save(event.detail))}
         @remove-session=${(event: CustomEvent<string>) => void this.keepSession(() => this.shooting.remove(event.detail))}

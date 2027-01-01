@@ -35,3 +35,28 @@ export function byCombinedFactor(a: PowderFactors, b: PowderFactors): number {
   const [first, second] = [rank(a), rank(b)];
   return first === second ? 0 : first - second;
 }
+
+/** A powder near a reference in Brp, with its factors and the relative difference from the reference. */
+export interface PowderSimilarity {
+  propellant: Propellant;
+  factors: PowderFactors;
+  /** `combined / reference.combined − 1`: negative for a slower powder, positive for a faster one. */
+  delta: number;
+}
+
+/**
+ * GRT's parametric powder search: the powders whose combined factor is within `tolerance` of the
+ * reference's, in Brp order. The reference itself is included (delta 0). A reference or candidate
+ * without a finite Brp (k of 1 or less) takes no part, and a tolerance below 0 matches nothing.
+ */
+export function powdersNearBrp(powders: readonly Propellant[], reference: Propellant, tolerance: number): PowderSimilarity[] {
+  const own = powderFactors(reference).combined;
+  if (!Number.isFinite(own) || own === 0 || !(tolerance >= 0)) return [];
+  return powders
+    .map((propellant) => {
+      const factors = powderFactors(propellant);
+      return { propellant, factors, delta: factors.combined / own - 1 };
+    })
+    .filter(({ factors, delta }) => Number.isFinite(factors.combined) && Math.abs(delta) <= tolerance)
+    .sort((a, b) => byCombinedFactor(a.factors, b.factors));
+}

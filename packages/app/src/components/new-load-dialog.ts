@@ -6,6 +6,7 @@ import { caliberChoices, calibersFromLoads, compatibleProjectiles, matchingCalib
 import { firearmLabel } from '../state/firearms.ts';
 import { copyLoadInputs, type CloneSource } from '../state/load-copy.ts';
 import { caliberValues, createLoad, DEFAULT_TEMPERATURE_K, NEW_LOAD_FIELDS, type NewLoadValues } from '../state/new-load.ts';
+import { byCombinedFactor, powderFactors, powdersNearBrp } from '../analysis/powder-factors.ts';
 import { orderByBurnCompleteness, recommend, type PowderOrderInfo } from '../state/recommendation.ts';
 import { displayUnit, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
@@ -32,6 +33,7 @@ export class NewLoadDialog extends LitElement {
     selected: { state: true }, values: { state: true }, error: { state: true },
     changingCartridge: { state: true },
     technicalOpen: { state: true }, recommendationOpen: { state: true },
+    similarOnly: { state: true }, similarTolerance: { state: true }, similarReference: { state: true },
   };
 
   declare open: boolean;
@@ -50,6 +52,12 @@ export class NewLoadDialog extends LitElement {
   declare changingCartridge: boolean;
   declare technicalOpen: boolean;
   declare recommendationOpen: boolean;
+  /** Parametric powder search on the propellant step: only powders near a chosen reference in Brp. */
+  declare similarOnly: boolean;
+  /** Relative Brp window around the reference, 0 to 1. */
+  declare similarTolerance: number;
+  /** The propellant entry used as the Brp reference, by id; undefined until one is picked. */
+  declare similarReference: string | undefined;
   private enteredValues = new Set<keyof NewLoadValues>();
   // Keep component identities stable across background repository refreshes while choosing.
   private choices: ComponentEntry[] = [];
@@ -75,6 +83,9 @@ export class NewLoadDialog extends LitElement {
     this.changingCartridge = false;
     this.technicalOpen = false;
     this.recommendationOpen = false;
+    this.similarOnly = false;
+    this.similarTolerance = 0.1;
+    this.similarReference = undefined;
   }
 
   /** Compatibility scores for the propellant list, cached per caliber/projectile/barrel. */
@@ -93,6 +104,9 @@ export class NewLoadDialog extends LitElement {
       this.gunCartridge = undefined;
       this.changingCartridge = false;
       this.recommendationOpen = false;
+      this.similarOnly = false;
+      this.similarTolerance = 0.1;
+      this.similarReference = undefined;
       this.go('start');
     }
   }
@@ -202,6 +216,10 @@ export class NewLoadDialog extends LitElement {
     }
     const matches = (text: string) => this.filter.toLocaleLowerCase().trim().split(/\s+/)
       .every((word) => text.toLocaleLowerCase().includes(word));
+    // Parametric powder search (GRT's Brp similarity): active once a reference powder is picked.
+    const similarReference = this.step === 'propellant' && this.similarReference !== undefined
+      ? this.choices.find((entry) => entry.id === this.similarReference && entry.kind === 'propellant') : undefined;
+    const similarActive = similarReference?.kind === 'propellant' && this.similarOnly;
     const rows: Array<{ id: string; name: string; detail: string; origin: string; choose: () => void }> = [];
     if (this.step === 'clone') {
       for (const source of this.sources) rows.push({ id: source.id, name: source.name,
@@ -238,19 +256,68 @@ export class NewLoadDialog extends LitElement {
           ? `${quantity(entry.value.mass, 'projectileMass')} · ${quantity(entry.value.diameter, 'length')}`
           : entry.kind === 'caliber' && entry.value.typicalCaseCapacity !== undefined
             ? [quantity(entry.value.typicalCaseCapacity, 'caseCapacity'), entry.source.author].filter(Boolean).join(' · ')
-            : entry.source.author,
+            : entry.kind === 'propellant' && similarActive
+              ? `Brp ${this.context.number(powderFactors(entry.value).combined, 3)} · ${entry.source.author}`
+              : entry.source.author,
         origin: t(originLabel(entry.source)), choose: () => this.choose(entry),
       });
     }
     let found = rows.filter((row) => matches(`${row.name} ${row.detail} ${row.origin}`));
     // The powder list is always in burn-completeness order at the maximum dose (in-pressure first); powders that
-    // cannot be simulated stay last.
+    // cannot be simulated stay last. With the parametric search on, only powders near the reference in Brp are
+    // shown, in Brp order instead.
     if (this.step === 'propellant') {
-      const info = this.powderOrderInfo();
-      found = orderByBurnCompleteness(found, (row) => info.get(row.id));
+      if (similarActive && similarReference?.kind === 'propellant') {
+        const near = new Set(powdersNearBrp(
+          this.choices.filter((entry) => entry.kind === 'propellant').map((entry) => entry.value),
+          similarReference.value, this.similarTolerance,
+        ).map(({ propellant }) => propellant));
+        found = found
+          .filter((row) => {
+            const entry = this.choices.find((candidate) => candidate.id === row.id);
+            return entry?.kind === 'propellant' && near.has(entry.value);
+          })
+          .sort((a, b) => {
+            const first = this.choices.find((entry) => entry.id === a.id);
+            const second = this.choices.find((entry) => entry.id === b.id);
+            return first?.kind === 'propellant' && second?.kind === 'propellant'
+              ? byCombinedFactor(powderFactors(first.value), powderFactors(second.value)) : 0;
+          });
+      } else {
+        const info = this.powderOrderInfo();
+        found = orderByBurnCompleteness(found, (row) => info.get(row.id));
+      }
     }
     return html`
       ${this.summary()}
+      ${this.step === 'propellant' && this.choices.some((entry) => entry.kind === 'propellant') ? html`
+        <div class="picker-options">
+          <label>
+            <input type="checkbox" .checked=${this.similarOnly} @change=${(event: Event) => (this.similarOnly = (event.target as HTMLInputElement).checked)} />
+            ${similarReference?.kind === 'propellant'
+              ? t('components.similarTo', { powder: `${similarReference.value.maker} ${similarReference.value.product}`, brp: this.context.number(powderFactors(similarReference.value).combined, 3) })
+              : t('powderSearch.similarOnly')}
+          </label>
+          <label>${t('powderSearch.reference')}
+            <select aria-label=${t('powderSearch.reference')} .value=${this.similarReference ?? ''}
+              @change=${(event: Event) => {
+                const id = (event.target as HTMLSelectElement).value;
+                this.similarReference = id === '' ? undefined : id;
+                if (id !== '') this.similarOnly = true;
+              }}>
+              <option value="" ?selected=${this.similarReference === undefined}>${t('components.choosePowder')}</option>
+              ${this.choices.filter((entry) => entry.kind === 'propellant')
+                .sort((a, b) => `${a.value.maker} ${a.value.product}`.localeCompare(`${b.value.maker} ${b.value.product}`, undefined, { numeric: true }))
+                .map((entry) => html`<option value=${entry.id} ?selected=${entry.id === this.similarReference}>${entry.value.maker} ${entry.value.product}</option>`)}
+            </select>
+          </label>
+          <label>±
+            <input type="number" min="1" max="100" step="1" .value=${String(Math.round(this.similarTolerance * 100))}
+              @change=${(event: Event) => (this.similarTolerance = Math.min(1, Math.max(0.01, Number((event.target as HTMLInputElement).value) / 100)))} />
+            %
+          </label>
+          <span class="note">${t('components.brpHelp')}</span>
+        </div>` : nothing}
       ${this.step === 'propellant' && this.recommendationCaliber() && this.selected.projectile ? html`
         <p><button @click=${() => { this.recommendationOpen = true; }}>${t('recommendation.open')}</button></p>
         <p class="note">${t('recommendation.probe', { fill: '100' })}</p>` : nothing}
