@@ -2212,6 +2212,32 @@ main:has(.load-editor.concern-danger)::before {
   color: var(--muted);
 }
 
+.stock-controls {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0.5rem 0;
+}
+
+.stock-controls .stock-filter {
+  flex: 1 1 16rem;
+}
+
+/* The warehouse dialog (stock-dialog.ts): wide, scrollable inside. */
+dialog.stock-dialog {
+  width: min(62rem, calc(100vw - 2rem));
+  max-width: none;
+}
+
+.stock-dialog .stock {
+  margin-top: 0;
+}
+
+.stock-dialog-body {
+  max-height: calc(100vh - 8rem);
+  overflow: auto;
+}
+
 .sync-dialog canvas,
 .sync-dialog video {
   display: block;

@@ -49,6 +49,7 @@ import type { CloseDocumentAction } from './close-document-dialog.ts';
 import './new-load-dialog.ts';
 import './shortcuts-dialog.ts';
 import './settings-dialog.ts';
+import './stock-dialog.ts';
 import { cloneSources } from '../state/load-copy.ts';
 import type { DocumentHeading } from './document-heading.ts';
 import { documentShortcut, isTextEntry } from '../state/keyboard-shortcuts.ts';
@@ -85,6 +86,7 @@ export class AppShell extends LitElement {
     shortcutsOpen: { state: true },
     settingsOpen: { state: true },
     archiveOpen: { state: true },
+    stockOpen: { state: true },
   };
 
   declare context: UiContext;
@@ -124,6 +126,8 @@ export class AppShell extends LitElement {
   declare settingsOpen: boolean;
   /** Whether the archive dialog is open: the loads kept as files on the server (archive-dialog.ts). */
   declare archiveOpen: boolean;
+  /** Whether the warehouse dialog is open (stock-dialog.ts). */
+  declare stockOpen: boolean;
   /** The browser's storage, or nothing when the browser refuses it (browser-storage.ts). */
   private readonly storage = browserStorage();
   private readonly store = new DocumentStore(this.storage, Date.now, 'deferred');
@@ -156,6 +160,7 @@ export class AppShell extends LitElement {
     this.newLoadOpen = false;
     this.syncOpen = false;
     this.archiveOpen = false;
+    this.stockOpen = false;
     this.batchBusy = false;
     this.batchError = '';
     this.shortcutsOpen = false;
@@ -245,6 +250,7 @@ export class AppShell extends LitElement {
           redo: () => active && this.store.redo(active.id),
           reopen: () => this.reopenClosed(),
           toggleView: (view) => this.toggleView(view),
+          showStock: () => (this.stockOpen = true),
           setUnits: (system) => this.setUnits(system),
           customizeUnits: () => (this.unitsOpen = true),
           toggleConverter: () => (this.converterOpen = !this.converterOpen),
@@ -351,6 +357,10 @@ export class AppShell extends LitElement {
       ></gl-archive-dialog>
       <gl-settings-dialog .open=${this.settingsOpen} .context=${this.context}
         @close=${() => (this.settingsOpen = false)}></gl-settings-dialog>
+      <gl-stock-dialog .open=${this.stockOpen} .items=${this.inventory.entries} .powderModels=${this.powderModels()} .context=${this.context}
+        @save-stock=${(event: CustomEvent<StockItem>) => void this.keepStock(() => this.inventory.save(event.detail))}
+        @remove-stock=${(event: CustomEvent<string>) => void this.keepStock(() => this.inventory.remove(event.detail))}
+        @close=${() => (this.stockOpen = false)}></gl-stock-dialog>
       <gl-shortcuts-dialog .open=${this.shortcutsOpen} .enabled=${this.settings.keyboardShortcuts} .context=${this.context}
         @shortcuts-change=${(event: CustomEvent<boolean>) => {
           this.settings = { ...this.settings, keyboardShortcuts: event.detail };
@@ -373,6 +383,18 @@ export class AppShell extends LitElement {
     `;
   }
 
+  /** The component catalogue's powder models, for the warehouse's maker/product suggestions. */
+  private powderModels(): { maker: string; product: string }[] {
+    const seen = new Set<string>();
+    return this.components.entries.flatMap((entry) => {
+      if (entry.kind !== 'propellant') return [];
+      const key = `${entry.value.maker}|${entry.value.product}`;
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [{ maker: entry.value.maker, product: entry.value.product }];
+    });
+  }
+
   /** The main area's content for the current view. */
   private renderView() {
     const { t } = this.context;
@@ -383,6 +405,7 @@ export class AppShell extends LitElement {
         .entries=${this.library.entries}
         .firearms=${this.firearms.entries}
         .stock=${this.inventory.entries}
+        .powderModels=${this.powderModels()}
         .context=${this.context}
         @save-stock=${(event: CustomEvent<StockItem>) => void this.keepStock(() => this.inventory.save(event.detail))}
         @remove-stock=${(event: CustomEvent<string>) => void this.keepStock(() => this.inventory.remove(event.detail))}

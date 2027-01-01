@@ -21,6 +21,7 @@ export class LibraryView extends LitElement {
     entries: { attribute: false },
     firearms: { attribute: false },
     stock: { attribute: false },
+    powderModels: { attribute: false },
     context: { attribute: false },
     filter: { state: true },
     removeFailed: { state: true },
@@ -33,6 +34,8 @@ export class LibraryView extends LitElement {
   declare firearms: FirearmEntry[];
   /** What is on the shelf (stock-view.ts), below the guns. */
   declare stock: StockItem[];
+  /** Powder models of the component catalogue, for the warehouse's suggestions. */
+  declare powderModels: readonly { maker: string; product: string }[];
   declare context: UiContext;
   /** Words that every shown load must contain, in any of its names. */
   declare filter: string;
@@ -45,6 +48,7 @@ export class LibraryView extends LitElement {
     this.removeFailed = undefined;
     this.firearms = [];
     this.stock = [];
+    this.powderModels = [];
   }
 
   protected override createRenderRoot(): HTMLElement {
@@ -117,7 +121,7 @@ export class LibraryView extends LitElement {
               )}
             </table></div>`}
         ${this.renderFirearms()}
-        <gl-stock-view .items=${this.stock} .context=${this.context}></gl-stock-view>
+        <gl-stock-view .items=${this.stock} .powderModels=${this.powderModels} .context=${this.context}></gl-stock-view>
       </section>
     `;
   }

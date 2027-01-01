@@ -39,6 +39,8 @@ export interface ToolbarActions {
   redo: () => void;
   reopen: () => void;
   toggleView: (view: 'compare' | 'library') => void;
+  /** Opens the warehouse dialog: the stock on the shelf. */
+  showStock: () => void;
   setUnits: (system: UnitSystem) => void;
   customizeUnits: () => void;
   toggleConverter: () => void;
@@ -88,6 +90,9 @@ export function toolbar(state: ToolbarState, actions: ToolbarActions, context: U
         </button>
         <button class="tool" ?disabled=${state.openLoads < 2} aria-pressed=${pressed(state.view === 'compare')} @click=${() => actions.toggleView('compare')}>
           ${icon('compare')}<span>${t('toolbar.compare')}</span>
+        </button>
+        <button class="tool" @click=${actions.showStock}>
+          ${icon('propellant')}<span>${t('stock.title')}</span>
         </button>
       </div>
       <span class="spacer"></span>

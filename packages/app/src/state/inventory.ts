@@ -173,6 +173,20 @@ export function lowStock(items: readonly StockItem[]): StockItem[] {
   return items.filter((item) => item.lowStock !== undefined && item.quantity <= item.lowStock);
 }
 
+/** The warehouse's kind filter: every kind, or one of them. */
+export type StockKindFilter = 'all' | StockKind;
+
+/**
+ * The items the warehouse shows: of the chosen kind, and containing every word of the
+ * search in the name, the lot, or a powder's maker and product.
+ */
+export function filterStock(items: readonly StockItem[], text: string, kind: StockKindFilter): StockItem[] {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  return items.filter((item) => (kind === 'all' || item.kind === kind)
+    && words.every((word) => [item.name, item.lot ?? '', item.powderModel?.maker ?? '', item.powderModel?.product ?? '']
+      .join(' ').toLowerCase().includes(word)));
+}
+
 /** Lower case, letters and digits only, to match `Hodgdon H4350` with `hodgdon h-4350`. */
 function key(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]/g, '');

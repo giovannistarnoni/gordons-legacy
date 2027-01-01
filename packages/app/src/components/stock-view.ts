@@ -2,7 +2,7 @@ import { html, LitElement, nothing } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { icon } from '../icons/icons.ts';
-import { lowStock, PRIMER_TYPES, STOCK_KINDS, type PrimerType, type StockItem, type StockKind } from '../state/inventory.ts';
+import { filterStock, lowStock, PRIMER_TYPES, STOCK_KINDS, type PrimerType, type StockItem, type StockKind, type StockKindFilter } from '../state/inventory.ts';
 import { displayUnit, formatEditable, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
 
@@ -17,14 +17,30 @@ export class StockView extends LitElement {
   static override properties = {
     items: { attribute: false },
     context: { attribute: false },
+    powderModels: { attribute: false },
+    filter: { state: true },
+    kindFilter: { state: true },
+    addKind: { state: true },
   };
 
   declare items: StockItem[];
   declare context: UiContext;
+  /** Powder models of the component catalogue, offered as suggestions for a powder's maker and product. */
+  declare powderModels: readonly { maker: string; product: string }[];
+  /** Words every shown item must contain, in its name, lot, or powder model. */
+  declare filter: string;
+  /** The kind shown, or every kind. */
+  declare kindFilter: StockKindFilter;
+  /** The kind the "Add an item" button creates. */
+  declare addKind: StockKind;
 
   constructor() {
     super();
     this.items = [];
+    this.powderModels = [];
+    this.filter = '';
+    this.kindFilter = 'all';
+    this.addKind = 'powder';
   }
 
   protected override createRenderRoot(): HTMLElement {
@@ -34,18 +50,40 @@ export class StockView extends LitElement {
   protected override render() {
     const { t } = this.context;
     const low = lowStock(this.items);
-    const sorted = [...this.items].sort((a, b) => STOCK_KINDS.indexOf(a.kind) - STOCK_KINDS.indexOf(b.kind) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const sorted = filterStock(this.items, this.filter, this.kindFilter)
+      .sort((a, b) => STOCK_KINDS.indexOf(a.kind) - STOCK_KINDS.indexOf(b.kind) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const makers = [...new Set(this.powderModels.map((model) => model.maker))];
+    const products = [...new Set(this.powderModels.map((model) => model.product))];
     return html`
       <section class="stock">
         <header class="library-head">
           <h2>${icon('propellant')} ${t('stock.title')}</h2>
           <span class="spacer"></span>
-          <button @click=${() => this.fire('save-stock', { kind: 'powder', name: '', quantity: 0 })}>${icon('add')} ${t('stock.add')}</button>
+          <label class="stock-add-kind">
+            <select aria-label=${t('stock.kind')} @change=${(event: Event) => (this.addKind = (event.target as HTMLSelectElement).value as StockKind)}>
+              ${STOCK_KINDS.map((kind) => html`<option value=${kind} ?selected=${kind === this.addKind}>${t(`stock.kind.${kind}`)}</option>`)}
+            </select>
+          </label>
+          <button @click=${() => this.fire('save-stock', { kind: this.addKind, name: '', quantity: 0 })}>${icon('add')} ${t('stock.add')}</button>
         </header>
         <p class="note">${t('stock.help')}</p>
+        <div class="stock-controls">
+          <input
+            type="search"
+            class="stock-filter"
+            placeholder=${t('stock.filter')}
+            aria-label=${t('stock.filter')}
+            .value=${this.filter}
+            @input=${(event: Event) => (this.filter = (event.target as HTMLInputElement).value)}
+          />
+          <select aria-label=${t('stock.kind')} @change=${(event: Event) => (this.kindFilter = (event.target as HTMLSelectElement).value as StockKindFilter)}>
+            <option value="all" ?selected=${this.kindFilter === 'all'}>${t('stock.allKinds')} (${this.items.length})</option>
+            ${STOCK_KINDS.map((kind) => html`<option value=${kind} ?selected=${kind === this.kindFilter}>${t(`stock.kind.${kind}`)} (${this.items.filter((item) => item.kind === kind).length})</option>`)}
+          </select>
+        </div>
         ${low.length > 0 ? html`<p class="warning" role="status">${t('stock.low', { names: low.map((item) => item.name || t(`stock.kind.${item.kind}`)).join(', ') })}</p>` : nothing}
         ${sorted.length === 0
-          ? html`<p class="empty-message">${t('stock.empty')}</p>`
+          ? html`<p class="empty-message">${t(this.items.length === 0 ? 'stock.empty' : 'stock.noMatch')}</p>`
           : html`<div class="table-scroll"><table class="data-table stock-table">
               <thead><tr>
                 <th>${t('stock.kind')}</th><th>${t('field.name')}</th><th class="number">${t('stock.quantity')}</th>
@@ -53,6 +91,8 @@ export class StockView extends LitElement {
               </tr></thead>
               <tbody>${repeat(sorted, (item) => item.id, (item) => html`${this.renderRow(item, low.includes(item))}${this.renderDetail(item)}`)}</tbody>
             </table></div>`}
+        <datalist id="stock-powder-makers">${makers.map((maker) => html`<option value=${maker}></option>`)}</datalist>
+        <datalist id="stock-powder-products">${products.map((product) => html`<option value=${product}></option>`)}</datalist>
       </section>
     `;
   }
@@ -97,10 +137,10 @@ export class StockView extends LitElement {
           ${PRIMER_TYPES.map((type) => html`<option value=${type} ?selected=${type === item.primerType}>${t(`stock.primerType.${type}`)}</option>`)}
         </select></label>` : html`
         <label>${t('stock.powderMaker')}
-          <input type="text" aria-label=${t('stock.powderMaker')} .value=${live(item.powderModel?.maker ?? '')}
+          <input type="text" list="stock-powder-makers" aria-label=${t('stock.powderMaker')} .value=${live(item.powderModel?.maker ?? '')}
             @change=${(event: Event) => this.fire('save-stock', { ...item, powderModel: { maker: (event.target as HTMLInputElement).value.trim(), product: item.powderModel?.product ?? '' } })} /></label>
         <label>${t('stock.powderProduct')}
-          <input type="text" aria-label=${t('stock.powderProduct')} .value=${live(item.powderModel?.product ?? '')}
+          <input type="text" list="stock-powder-products" aria-label=${t('stock.powderProduct')} .value=${live(item.powderModel?.product ?? '')}
             @change=${(event: Event) => this.fire('save-stock', { ...item, powderModel: { maker: item.powderModel?.maker ?? '', product: (event.target as HTMLInputElement).value.trim() } })} /></label>`}
       <label>${t('stock.lot')}
         <input type="text" aria-label=${t('stock.lot')} .value=${live(item.lot ?? '')}
