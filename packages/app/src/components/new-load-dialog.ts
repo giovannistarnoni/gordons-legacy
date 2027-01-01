@@ -332,7 +332,7 @@ export class NewLoadDialog extends LitElement {
       ? [selected.value.name, ...selected.value.alternativeNames.split(/[,;]/)] : [])];
     const entries = [...new Map(names.flatMap((name) => caliberChoices(name, this.choices)).map((entry) => [entry.id, entry])).values()];
     if (entries.length === 0) return nothing;
-    const { t } = this.context;
+    const { t, quantity } = this.context;
     return html`<label class="new-load-cartridge-source">${t('documents.cartridgeData')}
       <select .value=${this.selected.caliber ?? ''} @change=${(event: Event) => {
         const id = (event.target as HTMLSelectElement).value;
@@ -343,7 +343,7 @@ export class NewLoadDialog extends LitElement {
         if (this.step === 'review') this.technicalOpen = this.missing(TECHNICAL_FIELDS) > 0;
       }}>
         <option value="" disabled>${t('documents.chooseCase')}</option>
-        ${entries.map((entry) => html`<option value=${entry.id}>${entry.value.name}</option>`)}
+        ${entries.map((entry) => html`<option value=${entry.id}>${entry.value.name}${entry.value.typicalCaseCapacity === undefined ? '' : ` · ${quantity(entry.value.typicalCaseCapacity, 'caseCapacity')}`}</option>`)}
       </select>
       ${!this.selected.caliber ? html`<small>${t('documents.caseVariantsHelp')}</small>` : nothing}
     </label>`;
