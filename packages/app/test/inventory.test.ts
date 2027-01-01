@@ -35,6 +35,12 @@ describe('the stock', () => {
     expect(stock.entries.find((item) => item.id === powder)!.quantity).toBeCloseTo(0.454 - 50 * load.charge.mass, 12);
   });
 
+  it('matches the powder by maker and product when its shelf name differs', () => {
+    const powder = { id: 'p1', kind: 'powder' as const, name: 'Vhit lotto 42', quantity: 1,
+      powderModel: { maker: load.propellant.maker, product: load.propellant.product }, updatedAt: '' };
+    expect(batchUses(load, 10, [powder])).toEqual([{ id: 'p1', amount: 10 * load.charge.mass }]);
+  });
+
   it('never counts below zero', async () => {
     const stock = await inventory();
     const id = await stock.save({ kind: 'case', name: 'Lapua .308', quantity: 20 });

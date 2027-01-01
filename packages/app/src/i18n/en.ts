@@ -173,6 +173,7 @@ export const en = {
   'stock.edit': "Edit {name}",
   'stock.itemInvalid': "Give the item a name and a quantity of zero or more.",
   'stock.recordBatchOf': "Record a batch of {name}",
+  'stock.recordBatch': "Load",
   'stock.rounds': "Rounds loaded",
   'stock.uses': "Taken off the shelf",
   'stock.nothingMatches': "No item of the stock is named like this load's powder or projectile; tick what the batch used.",

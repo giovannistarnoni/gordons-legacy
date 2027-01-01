@@ -112,6 +112,7 @@ export class LoadEditor extends LitElement {
   }
 
   protected override render() {
+    const { t } = this.context;
     const result = this.context.engine.simulate(this.load);
     const problems = result.ok ? [] : result.problems;
     const stale = this.review?.load !== this.load;
@@ -167,6 +168,13 @@ export class LoadEditor extends LitElement {
         <div class="results">
           <gl-document-heading .name=${this.documentName ?? this.load.title} .documentId=${this.documentId}
             .context=${this.context}></gl-document-heading>
+          <div class="results-actions">
+            <button title=${t('stock.recordBatchOf', { name: this.documentName ?? this.load.title })}
+              aria-label=${t('stock.recordBatchOf', { name: this.documentName ?? this.load.title })}
+              @click=${() => this.dispatchEvent(new CustomEvent('record-batch-load', { bubbles: true }))}>
+              ${icon('charge')} ${t('stock.recordBatch')}
+            </button>
+          </div>
           ${result.ok
             ? renderResults(this.load, result.simulation, review, stale, this.context, this.axis, (axis) => (this.axis = axis), !stale && this.review?.failed === true)
             : html`${cartridgeDrawing(this.load, undefined, this.context)}${renderProblems(problems, this.context)}`}

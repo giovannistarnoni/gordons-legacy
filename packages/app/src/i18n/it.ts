@@ -174,6 +174,7 @@ export const it: Messages = {
   'stock.edit': "Modifica {name}",
   'stock.itemInvalid': "Dai all'articolo un nome e una quantità di zero o più.",
   'stock.recordBatchOf': "Registra una serie di {name}",
+  'stock.recordBatch': "Carica",
   'stock.rounds': "Cartucce caricate",
   'stock.uses': "Tolto dallo scaffale",
   'stock.nothingMatches': "Nessun articolo si chiama come la polvere o la palla di questa ricarica; spuntate ciò che la serie ha usato.",

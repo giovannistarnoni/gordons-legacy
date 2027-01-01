@@ -48,8 +48,11 @@ export class BatchDialog extends LitElement {
   }
 
   protected override willUpdate(changed: Map<string, unknown>): void {
-    // A new batch starts with what the names tell.
-    if (changed.has('batch') && this.batch) this.ticked = new Set(batchUses(this.batch.load, 1, this.items).map((use) => use.id));
+    // A new batch starts with what the names tell, and a fresh round count.
+    if (changed.has('batch') && this.batch) {
+      this.roundsText = '50';
+      this.ticked = new Set(batchUses(this.batch.load, 1, this.items).map((use) => use.id));
+    }
   }
 
   protected override updated(): void {

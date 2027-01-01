@@ -1086,6 +1086,18 @@ dialog.new-load-dialog {
   font-weight: 650;
 }
 
+.results-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0.4rem 0 0.6rem;
+}
+
+.results-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 .inputs > gl-property-table:first-child .property-group h2 { margin-top: 0; }
 
 .status-footer {

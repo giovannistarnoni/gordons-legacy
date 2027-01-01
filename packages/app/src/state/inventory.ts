@@ -219,7 +219,10 @@ export function batchUses(load: Load, rounds: number, items: readonly StockItem[
   const powder = key(`${load.propellant.maker} ${load.propellant.product}`);
   const projectile = key(load.projectile.name);
   const uses: Use[] = [];
-  const powderItem = items.find((item) => item.kind === 'powder' && key(item.name) === powder);
+  // The powder is the one named like the load's, or the one whose maker and product say so,
+  // even when its shelf name is written differently.
+  const powderItem = items.find((item) => item.kind === 'powder'
+    && (key(item.name) === powder || (item.powderModel !== undefined && key(`${item.powderModel.maker} ${item.powderModel.product}`) === powder)));
   if (powderItem) uses.push({ id: powderItem.id, amount: rounds * load.charge.mass });
   const projectileItem = items.find((item) => item.kind === 'projectile' && key(item.name) === projectile);
   if (projectileItem) uses.push({ id: projectileItem.id, amount: rounds });

@@ -471,6 +471,7 @@ export class AppShell extends LitElement {
         @fold-group=${(event: CustomEvent<string>) => this.foldGroup(event.detail)}
         @save-firearm=${() => (this.editedFirearm = { firearm: firearmFromLoad(active.load) })}
         @pick-firearm=${() => this.pickFirearm()}
+        @record-batch-load=${() => this.recordActiveBatch()}
         @load-change=${(event: CustomEvent<LoadChange>) => this.store.update(active.id, event.detail.load, event.detail.typing)}
         @rename-document=${(event: CustomEvent<string>) => this.store.rename(active.id, event.detail)}
         @calibrated=${(event: CustomEvent<CalibratedLoad>) => this.openCalibrated(active.name, event.detail)}
@@ -793,6 +794,15 @@ export class AppShell extends LitElement {
     const entry = this.library.entries.find((candidate) => candidate.id === entryId);
     if (entry) {
       this.batch = { name: entry.name, load: entry.load };
+      this.batchError = '';
+    }
+  }
+
+  /** A batch of the load open in the editor: the window takes its powder, projectile and charge as-is. */
+  private recordActiveBatch(): void {
+    const active = this.store.active;
+    if (active) {
+      this.batch = { name: active.name.replace(/\.json$/i, ''), load: active.load };
       this.batchError = '';
     }
   }
