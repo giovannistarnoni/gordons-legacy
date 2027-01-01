@@ -145,6 +145,8 @@ export const es: Messages = {
   'shooting.loadFromLibrary': "Carga de la biblioteca",
   'shooting.loadFreeText': "Escribir la carga a mano",
   'shooting.firearm': "Arma",
+  'shooting.firearmFromLibrary': "Arma de la biblioteca",
+  'shooting.firearmFreeText': "Escribir la arma a mano",
   'shooting.rounds': "Disparos efectuados",
   'shooting.note': "Nota",
   'shooting.sessionInvalid': "Indique fecha, carga, arma y un número entero de disparos.",

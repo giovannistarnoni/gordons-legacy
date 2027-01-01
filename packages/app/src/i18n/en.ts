@@ -144,6 +144,8 @@ export const en = {
   'shooting.loadFromLibrary': "Load from the library",
   'shooting.loadFreeText': "Type the load by hand",
   'shooting.firearm': "Gun",
+  'shooting.firearmFromLibrary': "Gun from the library",
+  'shooting.firearmFreeText': "Type the gun by hand",
   'shooting.rounds': "Rounds fired",
   'shooting.note': "Note",
   'shooting.sessionInvalid': "Give the session a date, a load, a gun and a whole number of rounds.",

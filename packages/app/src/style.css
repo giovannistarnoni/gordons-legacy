@@ -2313,8 +2313,109 @@ dialog.shooting-log-dialog {
   max-width: none;
 }
 
+/* The guided session form (shooting-session-dialog.ts): a two-column grid, wide fields and
+   measurement blocks stacked as cards, so the form reads as one screen instead of a list. */
 dialog.shooting-session-dialog {
-  width: min(28rem, calc(100vw - 2rem));
+  width: min(38rem, calc(100vw - 2rem));
+}
+
+dialog.shooting-session-dialog form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem 1rem;
+  text-align: left;
+}
+
+dialog.shooting-session-dialog form > label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+dialog.shooting-session-dialog form > label.wide,
+dialog.shooting-session-dialog fieldset,
+dialog.shooting-session-dialog .dialog-actions,
+dialog.shooting-session-dialog .error {
+  grid-column: 1 / -1;
+}
+
+dialog.shooting-session-dialog input,
+dialog.shooting-session-dialog select,
+dialog.shooting-session-dialog textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  color: var(--fg);
+}
+
+dialog.shooting-session-dialog input:focus-visible,
+dialog.shooting-session-dialog select:focus-visible,
+dialog.shooting-session-dialog textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+dialog.shooting-session-dialog fieldset {
+  border: 1px solid var(--grid);
+  border-radius: 0.6rem;
+  padding: 0.8rem;
+  background: var(--panel);
+  margin: 0;
+}
+
+dialog.shooting-session-dialog legend {
+  font-weight: 700;
+  padding: 0 0.4rem;
+}
+
+dialog.shooting-session-dialog .measurement-series {
+  border: 1px solid var(--grid);
+  border-radius: 0.5rem;
+  padding: 0.7rem;
+  margin-bottom: 0.7rem;
+  background: var(--bg);
+  display: grid;
+  gap: 0.6rem;
+}
+
+dialog.shooting-session-dialog .measurement-charge {
+  border-left: 3px solid var(--accent);
+  padding-left: 0.7rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+dialog.shooting-session-dialog .measurement-charge > label,
+dialog.shooting-session-dialog .measurement-series > label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+dialog.shooting-session-dialog .measurement-shot {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.6rem;
+  align-items: end;
+}
+
+dialog.shooting-session-dialog .measurement-shot > label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+dialog.shooting-session-dialog button[type="button"] {
+  padding: 0.25rem 0.6rem;
+  align-self: start;
 }
 
 /* The powder/projectile edit form (component-edit-dialog.ts): one field per line. */

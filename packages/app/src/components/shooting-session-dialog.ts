@@ -16,7 +16,7 @@ interface SeriesDraft { title: string; charges: ChargeDraft[]; }
 /**
  * `<gl-shooting-session-dialog>`: the guided entry (or edit) of one range session, in a single
  * form. The load is picked from the library when it is there — its title and id are then kept
- * with the session — or typed by hand; the gun is picked from the gun library by name, or typed
+ * with the session — or typed by hand; the gun is picked from the gun library, or typed
  * by hand. The session also records how many cartridges of the load were prepared (`loaded`) and
  * the chronograph measurements taken for it, entered by hand as series of charges and shots
  * (velocity, and pressure when measured), in the load's own measurement format. Submits
@@ -118,7 +118,8 @@ export class ShootingSessionDialog extends LitElement {
     const date = value('date');
     const loadId = value('loadId');
     const loadTitle = loadId === '' ? value('loadTitle') : (this.loads.find((entry) => entry.id === loadId)?.name ?? value('loadTitle'));
-    const firearm = value('firearm');
+    const firearmId = value('firearmId');
+    const firearm = firearmId === '' ? value('firearm') : (this.firearms.find((entry) => entry.id === firearmId)?.firearm.name ?? value('firearm'));
     const rounds = parseNumber(value('rounds'));
     const loadedText = value('loaded');
     const loaded = loadedText === '' ? undefined : parseNumber(loadedText);
@@ -151,6 +152,7 @@ export class ShootingSessionDialog extends LitElement {
     const chargeUnit = displayUnit('chargeMass', this.context.units);
     const velocityUnit = displayUnit('velocity', this.context.units);
     const pressureUnit = displayUnit('pressure', this.context.units);
+    const selectedFirearm = this.firearms.find((entry) => entry.firearm.name === draft?.firearm);
     return html`
       <dialog class="shooting-session-dialog" aria-labelledby="shooting-session-heading" @close=${() => this.dispatchEvent(new Event('close'))}>
         <header class="new-load-heading">
@@ -160,20 +162,25 @@ export class ShootingSessionDialog extends LitElement {
         <form @submit=${this.save}>
           <label>${t('shooting.date')}
             <input name="date" type="date" required .value=${draft?.date ?? today} /></label>
-          <label>${t('shooting.loadFromLibrary')}
+          <label class="wide">${t('shooting.loadFromLibrary')}
             <select name="loadId">
               <option value="" ?selected=${draft?.loadId === undefined}>${t('shooting.loadFreeText')}</option>
               ${this.loads.map((entry) => html`<option value=${entry.id} ?selected=${entry.id === draft?.loadId}>${entry.name}</option>`)}
             </select></label>
-          <label>${t('shooting.load')}
+          <label class="wide">${t('shooting.load')}
             <input name="loadTitle" type="text" .value=${draft?.loadId === undefined ? (draft?.loadTitle ?? '') : ''} /></label>
-          <label>${t('shooting.firearm')}
-            <input name="firearm" type="text" list="shooting-session-firearms" required .value=${draft?.firearm ?? ''} /></label>
+          <label class="wide">${t('shooting.firearmFromLibrary')}
+            <select name="firearmId">
+              <option value="" ?selected=${selectedFirearm === undefined}>${t('shooting.firearmFreeText')}</option>
+              ${this.firearms.map((entry) => html`<option value=${entry.id} ?selected=${entry.id === selectedFirearm?.id}>${entry.firearm.name}${entry.firearm.cartridge ? ` · ${entry.firearm.cartridge}` : ''}</option>`)}
+            </select></label>
+          <label class="wide">${t('shooting.firearm')}
+            <input name="firearm" type="text" .value=${selectedFirearm === undefined ? (draft?.firearm ?? '') : ''} /></label>
           <label>${t('shooting.loaded')}
             <input name="loaded" type="text" inputmode="numeric" .value=${draft?.loaded === undefined ? '' : String(draft.loaded)} /></label>
           <label>${t('shooting.rounds')}
             <input name="rounds" type="text" inputmode="numeric" required .value=${draft === undefined ? '' : String(draft.rounds)} /></label>
-          <label>${t('shooting.note')}
+          <label class="wide">${t('shooting.note')}
             <textarea name="note" rows="3" .value=${draft?.note ?? ''}></textarea></label>
           <fieldset>
             <legend>${t('shooting.measurements')}</legend>
@@ -216,7 +223,6 @@ export class ShootingSessionDialog extends LitElement {
             <button type="submit">${t('settings.save')}</button>
           </div>
         </form>
-        <datalist id="shooting-session-firearms">${this.firearms.map((entry) => html`<option value=${entry.firearm.name}></option>`)}</datalist>
       </dialog>`;
   }
 }
