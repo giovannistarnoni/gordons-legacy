@@ -27,7 +27,7 @@ export class ShootingSessionDialog extends LitElement {
   static override properties = {
     open: { attribute: false }, draft: { attribute: false }, loads: { attribute: false },
     firearms: { attribute: false }, context: { attribute: false },
-    invalid: { state: true }, seriesDraft: { state: true },
+    invalid: { state: true }, seriesDraft: { state: true }, loadFilter: { state: true },
   };
 
   declare open: boolean;
@@ -40,6 +40,8 @@ export class ShootingSessionDialog extends LitElement {
   declare invalid: 'session' | 'measurements' | undefined;
   /** The measurement series being edited, in display units. */
   declare seriesDraft: SeriesDraft[];
+  /** Text filtering the load picker, so a long library can be searched instead of scrolled. */
+  declare loadFilter: string;
 
   constructor() {
     super();
@@ -49,6 +51,7 @@ export class ShootingSessionDialog extends LitElement {
     this.firearms = [];
     this.invalid = undefined;
     this.seriesDraft = [];
+    this.loadFilter = '';
   }
 
   protected override createRenderRoot(): HTMLElement { return this; }
@@ -153,6 +156,9 @@ export class ShootingSessionDialog extends LitElement {
     const velocityUnit = displayUnit('velocity', this.context.units);
     const pressureUnit = displayUnit('pressure', this.context.units);
     const selectedFirearm = this.firearms.find((entry) => entry.firearm.name === draft?.firearm);
+    const needle = this.loadFilter.trim().toLowerCase();
+    // The load already chosen stays listed, so filtering can never silently drop the selection.
+    const matchingLoads = needle === '' ? this.loads : this.loads.filter((entry) => entry.name.toLowerCase().includes(needle) || entry.id === draft?.loadId);
     return html`
       <dialog class="shooting-session-dialog" aria-labelledby="shooting-session-heading" @close=${() => this.dispatchEvent(new Event('close'))}>
         <header class="new-load-heading">
@@ -162,10 +168,14 @@ export class ShootingSessionDialog extends LitElement {
         <form @submit=${this.save}>
           <label>${t('shooting.date')}
             <input name="date" type="date" required .value=${draft?.date ?? today} /></label>
+          <label class="wide">${t('shooting.loadSearch')}
+            <input type="search" placeholder=${t('shooting.loadSearch')} aria-label=${t('shooting.loadSearch')}
+              .value=${this.loadFilter} @input=${(event: Event) => (this.loadFilter = (event.target as HTMLInputElement).value)} /></label>
           <label class="wide">${t('shooting.loadFromLibrary')}
             <select name="loadId">
               <option value="" ?selected=${draft?.loadId === undefined}>${t('shooting.loadFreeText')}</option>
-              ${this.loads.map((entry) => html`<option value=${entry.id} ?selected=${entry.id === draft?.loadId}>${entry.name}</option>`)}
+              ${matchingLoads.map((entry) => html`<option value=${entry.id} ?selected=${entry.id === draft?.loadId}>${entry.name}</option>`)}
+              ${matchingLoads.length === 0 ? html`<option disabled>${t('shooting.noMatch')}</option>` : nothing}
             </select></label>
           <label class="wide">${t('shooting.load')}
             <input name="loadTitle" type="text" .value=${draft?.loadId === undefined ? (draft?.loadTitle ?? '') : ''} /></label>

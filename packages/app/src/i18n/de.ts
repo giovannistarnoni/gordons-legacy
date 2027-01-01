@@ -142,6 +142,7 @@ export const de: Messages = {
   'shooting.remove': "{load} aus dem Protokoll entfernen",
   'shooting.date': "Datum",
   'shooting.load': "Ladung",
+  'shooting.loadSearch': "Ladung suchen…",
   'shooting.loadFromLibrary': "Ladung aus der Bibliothek",
   'shooting.loadFreeText': "Ladung von Hand eintragen",
   'shooting.firearm': "Waffe",

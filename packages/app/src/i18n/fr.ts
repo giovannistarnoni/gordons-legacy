@@ -142,6 +142,7 @@ export const fr: Messages = {
   'shooting.remove': "Retirer {load} du journal",
   'shooting.date': "Date",
   'shooting.load': "Chargement",
+  'shooting.loadSearch': "Rechercher le chargement…",
   'shooting.loadFromLibrary': "Chargement depuis la bibliothèque",
   'shooting.loadFreeText': "Saisir le chargement à la main",
   'shooting.firearm': "Arme",

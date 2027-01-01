@@ -141,6 +141,7 @@ export const en = {
   'shooting.remove': "Remove {load} from the diary",
   'shooting.date': "Date",
   'shooting.load': "Load",
+  'shooting.loadSearch': "Search the load…",
   'shooting.loadFromLibrary': "Load from the library",
   'shooting.loadFreeText': "Type the load by hand",
   'shooting.firearm': "Gun",

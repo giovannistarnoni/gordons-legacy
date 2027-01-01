@@ -142,6 +142,7 @@ export const es: Messages = {
   'shooting.remove': "Quitar {load} del diario",
   'shooting.date': "Fecha",
   'shooting.load': "Carga",
+  'shooting.loadSearch': "Buscar la carga…",
   'shooting.loadFromLibrary': "Carga de la biblioteca",
   'shooting.loadFreeText': "Escribir la carga a mano",
   'shooting.firearm': "Arma",
