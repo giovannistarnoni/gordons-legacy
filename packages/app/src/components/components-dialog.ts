@@ -118,9 +118,10 @@ export class ComponentsDialog extends LitElement {
   private actions(entry: ComponentEntry) {
     const { t } = this.context;
     const name = entry.kind === 'propellant' ? `${entry.value.maker} ${entry.value.product}`.trim() : entry.kind === 'projectile' ? entry.value.name : '';
-    return html`<td>
-      <button @click=${() => this.edit(entry)}>${icon('edit')} ${entry.source.origin === 'user' ? t('components.browser.edit', { name }) : t('components.browser.copy')}</button>
-      ${entry.source.origin === 'user' ? html`<button @click=${() => this.removeEntry(entry.id)}>${icon('close')} ${t('components.browser.remove')}</button>` : nothing}
+    const editLabel = entry.source.origin === 'user' ? t('components.browser.edit', { name }) : t('components.browser.copy');
+    return html`<td class="actions">
+      <button class="icon-only" aria-label=${editLabel} title=${editLabel} @click=${() => this.edit(entry)}>${icon('edit')}</button>
+      ${entry.source.origin === 'user' ? html`<button class="icon-only" aria-label=${t('components.browser.remove')} title=${t('components.browser.remove')} @click=${() => this.removeEntry(entry.id)}>${icon('close')}</button>` : nothing}
     </td>`;
   }
 

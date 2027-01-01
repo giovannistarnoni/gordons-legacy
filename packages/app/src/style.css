@@ -126,6 +126,7 @@ h2 {
   background: var(--warn-bg);
   padding: 0.6rem 0.8rem;
   border-left: 3px solid currentColor;
+  border-radius: 0.35rem;
 }
 
 dl {
@@ -148,14 +149,23 @@ a {
 
 dialog {
   max-width: 36rem;
+  max-height: 92vh;
+  overflow: auto;
   color: var(--fg);
-  background: var(--bg);
+  background: var(--panel);
   border: 1px solid var(--rule);
-  padding: 1.25rem 1.5rem;
+  border-radius: 0.6rem;
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.25), 0 0.25rem 0.75rem rgb(0 0 0 / 0.15);
+  padding: 1.5rem 1.75rem;
 }
 
 dialog::backdrop {
-  background: rgb(0 0 0 / 0.5);
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(3px);
+}
+
+dialog h2 {
+  margin-top: 0;
 }
 
 .dialog-actions {
@@ -173,6 +183,14 @@ dialog form {
 button {
   font: inherit;
   padding: 0.3rem 1rem;
+  border-radius: 0.35rem;
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  border-radius: 0.35rem;
 }
 
 code {
@@ -507,9 +525,24 @@ code {
   border-bottom: 1px solid var(--grid);
 }
 
-.data-table th {
+.data-table thead th {
   color: var(--muted);
-  font-weight: 500;
+  font-weight: 600;
+  background: var(--bg);
+  border-bottom: 2px solid var(--rule);
+}
+
+/* The first column names the row; it reads left, like the numbers read right. */
+.data-table th:first-child {
+  text-align: left;
+}
+
+.data-table tbody tr:nth-child(even) td {
+  background: var(--bg);
+}
+
+.data-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 /* Powder suggestions list many candidates: keep the type small so more fit on screen. */
@@ -2265,7 +2298,7 @@ dialog.stock-dialog {
 
 /* The powders-and-projectiles browser (components-dialog.ts): wide, scrollable inside. */
 dialog.components-dialog {
-  width: min(62rem, calc(100vw - 2rem));
+  width: min(68rem, calc(100vw - 2rem));
   max-width: none;
 }
 
@@ -2355,8 +2388,34 @@ dialog.stock-item-dialog form label select {
   padding: 0.2rem 0.4rem;
 }
 
+button.icon-only {
+  padding: 0.2rem 0.4rem;
+}
+
+.picker-table td.actions {
+  white-space: nowrap;
+}
+
+.picker-table td.actions button + button {
+  margin-left: 0.3rem;
+}
+
 .table-scroll {
   overflow-x: auto;
+}
+
+/* A table placed directly in a dialog scrolls on its own and keeps its header in
+   view; tables inside a dialog body that already scrolls (components, stock) do not
+   get a second scroll region of their own. */
+dialog > .table-scroll {
+  max-height: 62vh;
+  overflow: auto;
+}
+
+dialog > .table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 .library-table .nowrap {
@@ -2385,6 +2444,9 @@ dialog.component-picker {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--rule);
 }
 
 .picker-head h2 {
@@ -2419,6 +2481,7 @@ dialog.component-picker {
   margin: 0;
   padding: 0.25rem 0.8rem;
   border: 1px solid var(--rule);
+  border-radius: 0.35rem;
   color: var(--fg);
   cursor: pointer;
 }
@@ -2449,6 +2512,17 @@ dialog.component-picker {
 .picker-table td {
   white-space: nowrap;
   padding: 0.15rem 0.45rem;
+}
+
+/* Dialogs are narrower than the page: let long headers wrap and give the cells
+   less room, so eight-column tables fit without a horizontal scroll. */
+dialog .picker-table th {
+  white-space: normal;
+}
+
+dialog .picker-table th,
+dialog .picker-table td {
+  padding: 0.15rem 0.35rem;
 }
 
 .picker-table td.name {
