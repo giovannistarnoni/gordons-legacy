@@ -6,7 +6,7 @@ import { caliberChoices, calibersFromLoads, compatibleProjectiles, matchingCalib
 import { firearmLabel } from '../state/firearms.ts';
 import { copyLoadInputs, type CloneSource } from '../state/load-copy.ts';
 import { caliberValues, createLoad, NEW_LOAD_FIELDS, type NewLoadValues } from '../state/new-load.ts';
-import { orderByHeadroom, recommend, type PowderOrderInfo } from '../state/recommendation.ts';
+import { orderByBurnCompleteness, recommend, type PowderOrderInfo } from '../state/recommendation.ts';
 import { displayUnit, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
 import './recommendation-dialog.ts';
@@ -245,11 +245,11 @@ export class NewLoadDialog extends LitElement {
       });
     }
     let found = rows.filter((row) => matches(`${row.name} ${row.detail} ${row.origin}`));
-    // The powder list is always in burnout-position order from beyond the muzzle (in-pressure first); powders that
+    // The powder list is always in burn-completeness order at the maximum dose (in-pressure first); powders that
     // cannot be simulated stay last.
     if (this.step === 'propellant') {
       const info = this.powderOrderInfo();
-      found = orderByHeadroom(found, (row) => info.get(row.id));
+      found = orderByBurnCompleteness(found, (row) => info.get(row.id));
     }
     return html`
       ${this.summary()}
@@ -421,10 +421,10 @@ export class NewLoadDialog extends LitElement {
   }
 
   /**
-   * Burn-completion and pressure-gate facts for the propellant list, from the same local probe-charge
-   * simulation the suggestion dialog ranks by, without asking any AI. Cached per
-   * caliber/projectile/barrel so re-renders and filtering do not resimulate; powders that cannot
-   * be simulated simply have no facts and stay last.
+   * Burn-completion and pressure-gate facts for the propellant list, at each powder's maximum
+   * dose, from the same local simulation the suggestion dialog ranks by, without asking any AI.
+   * Cached per caliber/projectile/barrel so re-renders and filtering do not resimulate; powders
+   * that cannot be simulated simply have no facts and stay last.
    */
   private powderOrderInfo(): Map<string, PowderOrderInfo> {
     const caliber = this.choices.find((entry) => entry.id === this.recommendationCaliber());

@@ -2,14 +2,14 @@ import { grtTraditional } from '@gordons-legacy/engine';
 import { describe, expect, it } from 'vitest';
 import { communityComponents } from '../src/state/components.ts';
 import { createLoad } from '../src/state/new-load.ts';
-import { orderByHeadroom, recommend } from '../src/state/recommendation.ts';
+import { orderByBurnCompleteness, recommend } from '../src/state/recommendation.ts';
 import type { StockItem } from '../src/state/inventory.ts';
 
 const entries = communityComponents();
 const projectileEntry = entries.find((entry) => entry.kind === 'projectile')!;
 if (projectileEntry.kind !== 'projectile') throw new Error('Missing fixture');
 const powders = entries.flatMap((entry) => (entry.kind === 'propellant' ? [entry.value] : []));
-// The burnout ≥ 80 % filter can empty a fixture caliber: use the first one that still yields candidates.
+// The burnt-at-dose ≥ 95 % filter can empty a fixture caliber: use the first one that still yields candidates.
 const caliberEntry = entries.find((entry) => entry.kind === 'caliber'
   && recommend({ caliber: entry.value, barrelLength: 0.61, projectile: projectileEntry.value, engine: grtTraditional, powders, stock: [] }).powders.length > 0)!;
 if (caliberEntry.kind !== 'caliber') throw new Error('Missing fixture');
@@ -18,8 +18,8 @@ function stockItem(partial: Partial<StockItem> & Pick<StockItem, 'kind' | 'name'
   return { id: partial.name, updatedAt: '2026-12-31T00:00:00Z', ...partial };
 }
 
-describe('orderByHeadroom', () => {
-  it('orders by headroom ascending to the whole percent (closest to Pmax first), then burnout decreasing from 110 % of the barrel, over-maximum and unscored last', () => {
+describe('orderByBurnCompleteness', () => {
+  it('orders by burnt fraction at the maximum dose descending, then burnout decreasing from 110 % of the barrel, then headroom ascending, over-maximum and unscored last', () => {
     const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }, { id: 'f' }];
     const info = new Map([
       ['a', { headroom: 0.2, burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.5, overMax: false }],
@@ -28,8 +28,8 @@ describe('orderByHeadroom', () => {
       ['d', { headroom: 0.051, burntFractionAtMuzzle: 0.85, burnoutFractionOfBarrel: undefined, overMax: false }],
       ['f', { headroom: 0.051, burntFractionAtMuzzle: 1, burnoutFractionOfBarrel: 0.2, overMax: false }],
     ]);
-    expect(orderByHeadroom(items, (item) => info.get(item.id)).map((item) => item.id))
-      .toEqual(['d', 'c', 'f', 'a', 'b', 'e']);
+    expect(orderByBurnCompleteness(items, (item) => info.get(item.id)).map((item) => item.id))
+      .toEqual(['a', 'f', 'c', 'd', 'b', 'e']);
     expect(items.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
   });
 });
@@ -68,10 +68,8 @@ describe('recommend', () => {
       // Velocity and pressure are reported at the maximum dose, never over Pmax.
       expect(candidate.maxPressure).toBeLessThanOrEqual(caliberEntry.value.maxPressure);
       expect(candidate.headroom).toBeGreaterThanOrEqual(0);
-      // Still burning at the muzzle with less than 95 % burnt is discarded.
-      if (candidate.burnoutFractionOfBarrel === undefined) {
-        expect(candidate.burntFractionAtMuzzle).toBeGreaterThanOrEqual(0.95);
-      }
+      // Less than 95 % burnt at the muzzle at the maximum dose is discarded.
+      expect(candidate.burntFractionAtMuzzle).toBeGreaterThanOrEqual(0.95);
       expect(candidate.burntFractionAtMuzzle).toBeLessThanOrEqual(1);
       if (candidate.burnoutFractionOfBarrel !== undefined) {
         expect(candidate.burnoutFractionOfBarrel).toBeGreaterThan(0);
@@ -103,14 +101,14 @@ describe('recommend', () => {
         }
       }
     }
-    // Headroom at the maximum dose ascending to the whole percent (closest to Pmax first).
-    const headrooms = result.powders.map((candidate) => Math.round(candidate.headroom * 100));
-    expect(headrooms).toEqual([...headrooms].sort((a, b) => a - b));
-    // Burnout before 80 % of the barrel is excluded; still burning at the muzzle stays when ≥ 95 % is burnt.
-    for (const candidate of result.powders) {
-      if (candidate.burnoutFractionOfBarrel !== undefined) expect(candidate.burnoutFractionOfBarrel).toBeGreaterThanOrEqual(0.8);
-      else expect(candidate.burntFractionAtMuzzle).toBeGreaterThanOrEqual(0.95);
-    }
+    // Ordered by burn completion at the maximum dose: burnt fraction descending, then
+    // burnout position, then headroom ascending.
+    expect(result.powders).toEqual(orderByBurnCompleteness(result.powders, (candidate) => ({
+      headroom: candidate.headroom,
+      burntFractionAtMuzzle: candidate.burntFractionAtMuzzle,
+      burnoutFractionOfBarrel: candidate.burnoutFractionOfBarrel,
+      overMax: false,
+    })));
     const stocked = result.powders.find((candidate) => candidate.maker === first.maker && candidate.product === first.product);
     expect(stocked?.inStock).toBe(true);
   });
