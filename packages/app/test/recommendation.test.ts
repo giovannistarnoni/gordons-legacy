@@ -50,7 +50,7 @@ describe('recommend', () => {
       caliber: caliberEntry.value, barrelLength: 0.61, projectile: projectileEntry.value,
       engine: grtTraditional, powders, stock,
     });
-    expect(result.probeFill).toBe(1.1);
+    expect(result.probeFill).toBe(1.0);
     expect(result.powders.length).toBeGreaterThan(0);
     for (const candidate of result.powders) {
       expect(candidate.chargeMass).toBeGreaterThan(0);

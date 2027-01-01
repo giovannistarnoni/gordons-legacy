@@ -8,7 +8,7 @@ import { primerTypeFor } from './primer-types.ts';
 /**
  * Powder and primer suggestions for a gun and a projectile, computed locally before any AI is asked.
  *
- * Every candidate powder is simulated at a probe charge — 110 % of the free space at maximum
+ * Every candidate powder is simulated at a probe charge — 100 % of the free space at maximum
  * overall length, filled by bulk density — with the engine the user selected, and scored on what the simulation and the shelf can
  * say: burn completion just before the muzzle at that probe charge, a validated powder fit, and
  * stock enough for a hundred rounds — and the candidates are ordered by headroom at the
@@ -25,8 +25,8 @@ import { primerTypeFor } from './primer-types.ts';
  * makes it a comparison between powders for this cartridge, not a promise about a final load.
  */
 
-/** Probe charge fill: 110 % of the free space at maximum overall length, by the powder's bulk density — overfilled, so part of the charge can still be burning outside the barrel. */
-const PROBE_FILL = 1.1;
+/** Probe charge fill: 100 % of the free space at maximum overall length, by the powder's bulk density — a full case, so part of the charge can still be burning outside the barrel. */
+const PROBE_FILL = 1.0;
 /** Bisection stops when the bracket is this narrow, relative to the in-pressure end. */
 const DOSE_TOLERANCE = 0.002;
 /** Burnt fraction at the muzzle below this discards a candidate outright. */

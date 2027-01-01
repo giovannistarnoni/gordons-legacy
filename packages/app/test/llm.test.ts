@@ -14,7 +14,7 @@ function candidate(maker: string, product: string): PowderCandidate {
 
 const recommendation: Recommendation = {
   powders: [candidate('Hodgdon', 'H4350'), candidate('Norma', 'N140')],
-  primers: [], primerType: 'large-rifle', probeFill: 1.1,
+  primers: [], primerType: 'large-rifle', probeFill: 1.0,
 };
 
 function fakeStorage(initial: Record<string, string> = {}): Storage {

@@ -255,7 +255,7 @@ export class NewLoadDialog extends LitElement {
       ${this.summary()}
       ${this.step === 'propellant' && this.recommendationCaliber() && this.selected.projectile ? html`
         <p><button @click=${() => { this.recommendationOpen = true; }}>${t('recommendation.open')}</button></p>
-        <p class="note">${t('recommendation.probe', { fill: '110' })}</p>` : nothing}
+        <p class="note">${t('recommendation.probe', { fill: '100' })}</p>` : nothing}
       ${this.step === 'gun' ? html`<p class="note">${t('firearm.publishedNote')}</p>` : nothing}
       ${this.step === 'caliber' && (this.selected.caliber || this.gunCartridge)
         ? html`<p>${t('documents.acceptCartridge')}</p>` : nothing}
