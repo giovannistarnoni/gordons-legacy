@@ -1,21 +1,33 @@
 import { html, LitElement, nothing } from 'lit';
+import type { MeasurementSeries } from '@gordons-legacy/formats';
 import type { LibraryEntry } from '../state/library.ts';
 import type { FirearmEntry } from '../state/firearms.ts';
 import type { ShootingSession } from '../state/shooting-log.ts';
-import { parseNumber } from '../units/units.ts';
+import { displayUnit, formatEditable, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
+
+/** One measured shot as typed: display-unit texts, converted to SI on save. */
+interface ShotDraft { velocity: string; pressure: string; }
+/** One charge mass with its shots as typed. */
+interface ChargeDraft { label: string; chargeMass: string; shots: ShotDraft[]; }
+/** One measurement series as typed. */
+interface SeriesDraft { title: string; charges: ChargeDraft[]; }
 
 /**
  * `<gl-shooting-session-dialog>`: the guided entry (or edit) of one range session, in a single
  * form. The load is picked from the library when it is there — its title and id are then kept
  * with the session — or typed by hand; the gun is picked from the gun library by name, or typed
- * by hand. Submits `save-session` with the whole session — no `id` for a new one, the stored
- * `id` and `revision` for an edit — and closes. The shell keeps the diary.
+ * by hand. The session also records how many cartridges of the load were prepared (`loaded`) and
+ * the chronograph measurements taken for it, entered by hand as series of charges and shots
+ * (velocity, and pressure when measured), in the load's own measurement format. Submits
+ * `save-session` with the whole session — no `id` for a new one, the stored `id` and `revision`
+ * for an edit — and closes. The shell keeps the diary.
  */
 export class ShootingSessionDialog extends LitElement {
   static override properties = {
     open: { attribute: false }, draft: { attribute: false }, loads: { attribute: false },
-    firearms: { attribute: false }, context: { attribute: false }, invalid: { state: true },
+    firearms: { attribute: false }, context: { attribute: false },
+    invalid: { state: true }, seriesDraft: { state: true },
   };
 
   declare open: boolean;
@@ -24,8 +36,10 @@ export class ShootingSessionDialog extends LitElement {
   declare loads: LibraryEntry[];
   declare firearms: FirearmEntry[];
   declare context: UiContext;
-  /** The date, load, gun or rounds were missing or not a number: the form stays open and says so. */
-  declare invalid: boolean;
+  /** What was wrong at the last save: the session fields, or a measurement number. */
+  declare invalid: 'session' | 'measurements' | undefined;
+  /** The measurement series being edited, in display units. */
+  declare seriesDraft: SeriesDraft[];
 
   constructor() {
     super();
@@ -33,13 +47,27 @@ export class ShootingSessionDialog extends LitElement {
     this.draft = undefined;
     this.loads = [];
     this.firearms = [];
-    this.invalid = false;
+    this.invalid = undefined;
+    this.seriesDraft = [];
   }
 
   protected override createRenderRoot(): HTMLElement { return this; }
 
   protected override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('open') && this.open) this.invalid = false;
+    if (changed.has('open') && this.open) {
+      this.invalid = undefined;
+      this.seriesDraft = (this.draft?.measurements ?? []).map((series) => ({
+        title: series.title,
+        charges: series.charges.map((charge) => ({
+          label: charge.label,
+          chargeMass: formatEditable(displayUnit('chargeMass', this.context.units).fromSi(charge.chargeMass), displayUnit('chargeMass', this.context.units).decimals),
+          shots: charge.shots.map((shot) => ({
+            velocity: formatEditable(displayUnit('velocity', this.context.units).fromSi(shot.velocity), displayUnit('velocity', this.context.units).decimals),
+            pressure: shot.pressure === undefined ? '' : formatEditable(displayUnit('pressure', this.context.units).fromSi(shot.pressure), displayUnit('pressure', this.context.units).decimals),
+          })),
+        })),
+      }));
+    }
   }
 
   protected override updated(): void {
@@ -53,6 +81,36 @@ export class ShootingSessionDialog extends LitElement {
     this.dispatchEvent(new Event('close'));
   };
 
+  /** Reads the measurement series as SI, or undefined when there is nothing usable. */
+  private readMeasurements(loadTitle: string): MeasurementSeries[] | undefined {
+    const series: MeasurementSeries[] = [];
+    for (const draft of this.seriesDraft) {
+      const charges: MeasurementSeries['charges'] = [];
+      for (const chargeDraft of draft.charges) {
+        const shots: MeasurementSeries['charges'][number]['shots'] = [];
+        for (const shotDraft of chargeDraft.shots) {
+          if (shotDraft.velocity.trim() === '' && shotDraft.pressure.trim() === '') continue;
+          const velocity = parseNumber(shotDraft.velocity);
+          if (velocity === undefined || velocity < 0) { this.invalid = 'measurements'; return undefined; }
+          let pressure: number | undefined;
+          if (shotDraft.pressure.trim() !== '') {
+            const parsed = parseNumber(shotDraft.pressure);
+            if (parsed === undefined || parsed < 0) { this.invalid = 'measurements'; return undefined; }
+            pressure = displayUnit('pressure', this.context.units).toSi(parsed);
+          }
+          shots.push({ velocity: displayUnit('velocity', this.context.units).toSi(velocity), ...(pressure === undefined ? {} : { pressure }), label: '', note: '' });
+        }
+        if (shots.length === 0) continue;
+        if (chargeDraft.chargeMass.trim() === '') { this.invalid = 'measurements'; return undefined; }
+        const mass = parseNumber(chargeDraft.chargeMass);
+        if (mass === undefined || mass < 0) { this.invalid = 'measurements'; return undefined; }
+        charges.push({ label: chargeDraft.label.trim(), note: '', chargeMass: displayUnit('chargeMass', this.context.units).toSi(mass), showInReport: true, shots });
+      }
+      if (charges.length > 0) series.push({ title: draft.title.trim() === '' ? loadTitle : draft.title.trim(), showInReport: true, charges });
+    }
+    return series.length === 0 ? undefined : series;
+  }
+
   private save = (event: SubmitEvent): void => {
     event.preventDefault();
     const form = event.target as HTMLFormElement;
@@ -62,23 +120,37 @@ export class ShootingSessionDialog extends LitElement {
     const loadTitle = loadId === '' ? value('loadTitle') : (this.loads.find((entry) => entry.id === loadId)?.name ?? value('loadTitle'));
     const firearm = value('firearm');
     const rounds = parseNumber(value('rounds'));
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || loadTitle === '' || firearm === '' || rounds === undefined || rounds < 0 || !Number.isInteger(rounds)) {
-      this.invalid = true;
+    const loadedText = value('loaded');
+    const loaded = loadedText === '' ? undefined : parseNumber(loadedText);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || loadTitle === '' || firearm === '' || rounds === undefined || rounds < 0 || !Number.isInteger(rounds)
+      || (loaded !== undefined && (loaded < 0 || !Number.isInteger(loaded)))) {
+      this.invalid = 'session';
       return;
     }
+    const measurements = this.readMeasurements(loadTitle);
+    if (this.invalid === 'measurements') return;
     const session: Omit<ShootingSession, 'id' | 'updatedAt'> & { id?: string; revision?: string } = {
       date, loadTitle, firearm, rounds, note: value('note'),
       ...(loadId === '' ? {} : { loadId }),
+      ...(loaded === undefined ? {} : { loaded }),
+      ...(measurements === undefined ? {} : { measurements }),
       ...(this.draft ? { id: this.draft.id, revision: this.draft.revision } : {}),
     };
     this.dispatchEvent(new CustomEvent('save-session', { detail: session, bubbles: true }));
     this.close();
   };
 
+  private updateSeries = (index: number, update: (series: SeriesDraft) => SeriesDraft): void => {
+    this.seriesDraft = this.seriesDraft.map((series, i) => (i === index ? update(series) : series));
+  };
+
   protected override render() {
     const { t } = this.context;
     const draft = this.draft;
     const today = new Date().toISOString().slice(0, 10);
+    const chargeUnit = displayUnit('chargeMass', this.context.units);
+    const velocityUnit = displayUnit('velocity', this.context.units);
+    const pressureUnit = displayUnit('pressure', this.context.units);
     return html`
       <dialog class="shooting-session-dialog" aria-labelledby="shooting-session-heading" @close=${() => this.dispatchEvent(new Event('close'))}>
         <header class="new-load-heading">
@@ -97,11 +169,47 @@ export class ShootingSessionDialog extends LitElement {
             <input name="loadTitle" type="text" .value=${draft?.loadId === undefined ? (draft?.loadTitle ?? '') : ''} /></label>
           <label>${t('shooting.firearm')}
             <input name="firearm" type="text" list="shooting-session-firearms" required .value=${draft?.firearm ?? ''} /></label>
+          <label>${t('shooting.loaded')}
+            <input name="loaded" type="text" inputmode="numeric" .value=${draft?.loaded === undefined ? '' : String(draft.loaded)} /></label>
           <label>${t('shooting.rounds')}
             <input name="rounds" type="text" inputmode="numeric" required .value=${draft === undefined ? '' : String(draft.rounds)} /></label>
           <label>${t('shooting.note')}
             <textarea name="note" rows="3" .value=${draft?.note ?? ''}></textarea></label>
-          ${this.invalid ? html`<p class="error" role="alert">${t('shooting.sessionInvalid')}</p>` : nothing}
+          <fieldset>
+            <legend>${t('shooting.measurements')}</legend>
+            ${this.seriesDraft.map((series, seriesIndex) => html`
+              <div class="measurement-series">
+                <label>${t('shooting.seriesTitle')}
+                  <input type="text" .value=${series.title}
+                    @change=${(event: Event) => this.updateSeries(seriesIndex, (current) => ({ ...current, title: (event.target as HTMLInputElement).value }))} /></label>
+                ${series.charges.map((charge, chargeIndex) => html`
+                  <div class="measurement-charge">
+                    <label>${t('shooting.chargeLabel')}
+                      <input type="text" .value=${charge.label}
+                        @change=${(event: Event) => this.updateSeries(seriesIndex, (current) => ({ ...current, charges: current.charges.map((item, i) => i === chargeIndex ? { ...item, label: (event.target as HTMLInputElement).value } : item) }))} /></label>
+                    <label>${t('field.chargeMass')} (${chargeUnit.symbol})
+                      <input type="text" inputmode="decimal" .value=${charge.chargeMass}
+                        @change=${(event: Event) => this.updateSeries(seriesIndex, (current) => ({ ...current, charges: current.charges.map((item, i) => i === chargeIndex ? { ...item, chargeMass: (event.target as HTMLInputElement).value } : item) }))} /></label>
+                    ${charge.shots.map((shot, shotIndex) => html`
+                      <div class="measurement-shot">
+                        <label>${t('shooting.velocity')} (${velocityUnit.symbol})
+                          <input type="text" inputmode="decimal" .value=${shot.velocity}
+                            @change=${(event: Event) => this.updateSeries(seriesIndex, (current) => ({ ...current, charges: current.charges.map((item, i) => i === chargeIndex ? { ...item, shots: item.shots.map((entry, j) => j === shotIndex ? { ...entry, velocity: (event.target as HTMLInputElement).value } : entry) } : item) }))} /></label>
+                        <label>${t('shooting.pressure')} (${pressureUnit.symbol})
+                          <input type="text" inputmode="decimal" .value=${shot.pressure}
+                            @change=${(event: Event) => this.updateSeries(seriesIndex, (current) => ({ ...current, charges: current.charges.map((item, i) => i === chargeIndex ? { ...item, shots: item.shots.map((entry, j) => j === shotIndex ? { ...entry, pressure: (event.target as HTMLInputElement).value } : entry) } : item) }))} /></label>
+                        <button type="button" @click=${() => this.updateSeries(seriesIndex, (current) => ({ ...current, charges: current.charges.map((item, i) => i === chargeIndex ? { ...item, shots: item.shots.filter((_, j) => j !== shotIndex) } : item) }))}>×</button>
+                      </div>`)}
+                    <button type="button" @click=${() => this.updateSeries(seriesIndex, (current) => ({ ...current, charges: current.charges.map((item, i) => i === chargeIndex ? { ...item, shots: [...item.shots, { velocity: '', pressure: '' }] } : item) }))}>${t('shooting.addShot')}</button>
+                    <button type="button" @click=${() => this.updateSeries(seriesIndex, (current) => ({ ...current, charges: current.charges.filter((_, i) => i !== chargeIndex) }))}>×</button>
+                  </div>`)}
+                <button type="button" @click=${() => this.updateSeries(seriesIndex, (current) => ({ ...current, charges: [...current.charges, { label: '', chargeMass: '', shots: [{ velocity: '', pressure: '' }] }] }))}>${t('shooting.addCharge')}</button>
+                <button type="button" @click=${() => (this.seriesDraft = this.seriesDraft.filter((_, i) => i !== seriesIndex))}>×</button>
+              </div>`)}
+            <button type="button" @click=${() => (this.seriesDraft = [...this.seriesDraft, { title: '', charges: [{ label: '', chargeMass: '', shots: [{ velocity: '', pressure: '' }] }] }])}>${t('shooting.addSeries')}</button>
+          </fieldset>
+          ${this.invalid === 'session' ? html`<p class="error" role="alert">${t('shooting.sessionInvalid')}</p>` : nothing}
+          ${this.invalid === 'measurements' ? html`<p class="error" role="alert">${t('shooting.measurementsInvalid')}</p>` : nothing}
           <div class="dialog-actions">
             <button type="button" @click=${this.close}>${t('choice.cancel')}</button>
             <span class="spacer"></span>

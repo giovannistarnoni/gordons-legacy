@@ -2,7 +2,7 @@ import { html, LitElement, nothing } from 'lit';
 import { icon } from '../icons/icons.ts';
 import type { LibraryEntry } from '../state/library.ts';
 import type { FirearmEntry } from '../state/firearms.ts';
-import { sessionTotals, sortSessions, type ShootingSession } from '../state/shooting-log.ts';
+import { measuredShotCount, sessionTotals, sortSessions, type ShootingSession } from '../state/shooting-log.ts';
 import type { UiContext } from './context.ts';
 import './shooting-session-dialog.ts';
 
@@ -72,6 +72,7 @@ export class ShootingLogDialog extends LitElement {
           <span class="stock-summary-title">${t('shooting.summary')}</span>
           <span>${t('shooting.summarySessions', { count: String(totals.sessions) })}</span>
           <span>${t('shooting.summaryRounds', { count: String(totals.rounds) })}</span>
+          <span>${t('shooting.summaryLoaded', { count: String(totals.loaded) })}</span>
         </div>
         <div class="stock-controls">
           <input
@@ -89,13 +90,15 @@ export class ShootingLogDialog extends LitElement {
           : html`<div class="table-scroll"><table class="data-table">
               <thead><tr>
                 <th>${t('shooting.date')}</th><th>${t('shooting.load')}</th><th>${t('shooting.firearm')}</th>
-                <th>${t('shooting.rounds')}</th><th>${t('shooting.note')}</th><td></td>
+                <th>${t('shooting.loaded')}</th><th>${t('shooting.rounds')}</th><th>${t('shooting.measurements')}</th><th>${t('shooting.note')}</th><td></td>
               </tr></thead>
               <tbody>${shown.map((session) => html`<tr>
                 <td>${session.date}</td>
                 <td class="name">${session.loadTitle}</td>
                 <td>${session.firearm}</td>
+                <td>${session.loaded === undefined ? '' : session.loaded}</td>
                 <td>${session.rounds}</td>
+                <td>${measuredShotCount(session) === 0 ? '' : t('shooting.measurementsCount', { count: String(measuredShotCount(session)) })}</td>
                 <td>${session.note}</td>
                 <td class="actions">
                   <button class="icon-only" aria-label=${t('shooting.edit', { load: session.loadTitle })} title=${t('shooting.edit', { load: session.loadTitle })} @click=${() => (this.editing = session)}>${icon('edit')}</button>

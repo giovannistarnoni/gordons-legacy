@@ -1,3 +1,4 @@
+import type { MeasurementSeries } from '@gordons-legacy/formats';
 import type { RecordStore } from './indexed-db.ts';
 import { EntryConflict, isRevision, newRevision } from './entry-revision.ts';
 import { storedReading } from './stored-reading.ts';
@@ -20,8 +21,12 @@ export interface ShootingSession {
   loadTitle: string;
   /** The gun's name as recorded, or free text when the gun is not in the library. */
   firearm: string;
-  /** Rounds loaded and fired in the session. */
+  /** Rounds fired in the session. */
   rounds: number;
+  /** Cartridges of this load prepared (loaded) for the session, when recorded. */
+  loaded?: number;
+  /** Chronograph measurements taken for this load in the session, in the load's own format. */
+  measurements?: MeasurementSeries[];
   /** Free-text note: range, conditions, results. */
   note: string;
   /** When the entry was last saved, ISO 8601. */
@@ -103,9 +108,19 @@ export function sortSessions(sessions: readonly ShootingSession[]): ShootingSess
   return [...sessions].sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt));
 }
 
-/** How many sessions, and how many rounds in total, for the summary above the list. */
-export function sessionTotals(sessions: readonly ShootingSession[]): { sessions: number; rounds: number } {
-  return { sessions: sessions.length, rounds: sessions.reduce((sum, session) => sum + session.rounds, 0) };
+/** How many sessions, and how many rounds fired and cartridges loaded in total, for the summary. */
+export function sessionTotals(sessions: readonly ShootingSession[]): { sessions: number; rounds: number; loaded: number } {
+  return {
+    sessions: sessions.length,
+    rounds: sessions.reduce((sum, session) => sum + session.rounds, 0),
+    loaded: sessions.reduce((sum, session) => sum + (session.loaded ?? 0), 0),
+  };
+}
+
+/** How many shots the session's measurements hold. */
+export function measuredShotCount(session: ShootingSession): number {
+  return (session.measurements ?? []).reduce(
+    (sum, series) => sum + series.charges.reduce((chargeSum, charge) => chargeSum + charge.shots.length, 0), 0);
 }
 
 /** A stored session, or nothing: an entry written by an older version or damaged on disk is checked. */
@@ -114,14 +129,37 @@ function checked(entry: ShootingSession): ShootingSession[] {
   if (!isIsoDate(entry.date) || typeof entry.loadTitle !== 'string' || entry.loadTitle === '') return [];
   if (typeof entry.firearm !== 'string' || !Number.isFinite(entry.rounds) || entry.rounds < 0) return [];
   const loadId = typeof entry.loadId === 'string' && entry.loadId !== '' ? { loadId: entry.loadId } : {};
+  const loaded = typeof entry.loaded === 'number' && Number.isFinite(entry.loaded) && entry.loaded >= 0
+    ? { loaded: Math.floor(entry.loaded) } : {};
+  const measurements = checkedMeasurements(entry.measurements);
   const updatedAt = typeof entry.updatedAt === 'string' && entry.updatedAt !== '' ? entry.updatedAt : new Date(0).toISOString();
   const revision = typeof entry.revision === 'string' ? { revision: entry.revision } : {};
   return [{
     id: entry.id, date: entry.date, ...loadId, loadTitle: entry.loadTitle,
-    firearm: entry.firearm, rounds: Math.floor(entry.rounds),
+    firearm: entry.firearm, rounds: Math.floor(entry.rounds), ...loaded,
+    ...(measurements === undefined ? {} : { measurements }),
     note: typeof entry.note === 'string' ? entry.note : '',
     updatedAt, ...revision,
   }];
+}
+
+/** Stored measurement series, or undefined when none is usable: a damaged series is dropped, not kept. */
+function checkedMeasurements(value: unknown): MeasurementSeries[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const series = value.flatMap((entry): MeasurementSeries[] => {
+    if (typeof entry !== 'object' || entry === null || typeof (entry as MeasurementSeries).title !== 'string' || !Array.isArray((entry as MeasurementSeries).charges)) return [];
+    const charges = (entry as MeasurementSeries).charges.flatMap((charge): MeasurementSeries['charges'] => {
+      if (typeof charge !== 'object' || charge === null || !Number.isFinite(charge.chargeMass) || charge.chargeMass < 0 || !Array.isArray(charge.shots)) return [];
+      const shots = charge.shots.flatMap((shot) => {
+        if (typeof shot !== 'object' || shot === null || !Number.isFinite(shot.velocity) || shot.velocity < 0) return [];
+        return [{ velocity: shot.velocity, ...(typeof shot.pressure === 'number' && Number.isFinite(shot.pressure) && shot.pressure >= 0 ? { pressure: shot.pressure } : {}), label: typeof shot.label === 'string' ? shot.label : '', note: typeof shot.note === 'string' ? shot.note : '' }];
+      });
+      if (shots.length === 0) return [];
+      return [{ label: typeof charge.label === 'string' ? charge.label : '', note: typeof charge.note === 'string' ? charge.note : '', chargeMass: charge.chargeMass, showInReport: charge.showInReport === true, shots }];
+    });
+    return charges.length === 0 ? [] : [{ title: (entry as MeasurementSeries).title, showInReport: (entry as MeasurementSeries).showInReport === true, charges }];
+  });
+  return series.length === 0 ? undefined : series;
 }
 
 function isIsoDate(value: unknown): value is string {
