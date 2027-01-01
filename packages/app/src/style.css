@@ -35,7 +35,7 @@
   /* Native widgets (dropdown lists, checkboxes, scrollbars) follow the theme the media query picks. */
   color-scheme: light dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.45;
   color: var(--fg);
   background: var(--bg);
