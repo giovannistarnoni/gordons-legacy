@@ -282,6 +282,24 @@ export class ComponentLibrary {
     this.changed();
   }
 
+  /**
+   * Saves one of the user's components, adding it when its id is new and replacing the stored one
+   * when it already is. Published entries (community, GRT) are not saved: they belong to the
+   * repository, and editing one means saving a copy as the user's own. Returns whether it was stored;
+   * an entry that no longer checks, or that would overwrite a published one, is not.
+   */
+  async save(entry: ComponentEntry): Promise<boolean> {
+    await this.whenRead();
+    const [valid] = checked(entry);
+    if (!valid || valid.source.origin !== 'user') return false;
+    const existing = this.entries.find((candidate) => candidate.id === valid.id);
+    if (existing && existing.source.origin !== 'user') return false;
+    await this.store.put(valid);
+    this.entries = existing ? this.entries.map((candidate) => (candidate.id === valid.id ? valid : candidate)) : [...this.entries, valid];
+    this.changed();
+    return true;
+  }
+
   /** Removes one of the user's components (the published ones stay). */
   async remove(id: string): Promise<void> {
     // A reading taken before the removal must not bring the entry back.
@@ -296,6 +314,27 @@ export class ComponentLibrary {
   private changed(): void {
     for (const listener of this.listeners) listener();
   }
+}
+
+/** The kinds the components browser lists: powders and projectiles, or both. */
+export type ComponentBrowseKind = 'all' | 'propellant' | 'projectile';
+
+/** What a components-browser search matches: maker, product, lot, name, nominal caliber and author. */
+function searchableText(entry: ComponentEntry): string {
+  if (entry.kind === 'propellant') return `${entry.value.maker} ${entry.value.product} ${entry.value.lot} ${entry.source.author}`;
+  if (entry.kind === 'projectile') return `${entry.value.name} ${entry.value.maker} ${entry.value.product} ${entry.value.lot} ${entry.value.nominalCaliber ?? ''} ${entry.source.author}`;
+  return `${entry.value.name} ${entry.value.alternativeNames} ${entry.source.author}`;
+}
+
+/** Entries of the kind chosen, every word of `filter` in their searchable text. Calibers never show. */
+export function filterComponents(entries: readonly ComponentEntry[], filter: string, kind: ComponentBrowseKind): ComponentEntry[] {
+  const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
+  return entries.filter((entry) => {
+    if (entry.kind === 'caliber') return false;
+    if (kind !== 'all' && entry.kind !== kind) return false;
+    const text = searchableText(entry).toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
 }
 
 /**

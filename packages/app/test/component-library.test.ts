@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { DATA_REPOSITORY_URL, sha256, type CachedFile, type DataCache } from '@gordons-legacy/data';
 import grtCatalogue from '../src/data/grt-catalogue.json' with { type: 'json' };
-import { communityComponents, ComponentLibrary, grtComponents, originLabel, type ComponentEntry } from '../src/state/components.ts';
+import { communityComponents, ComponentLibrary, filterComponents, grtComponents, originLabel, type ComponentEntry } from '../src/state/components.ts';
 import { memoryStore } from '../src/state/indexed-db.ts';
 
 test('the community snapshot gives 12 powders, 393 projectiles and 48 calibers, each with its author', () => {
@@ -27,6 +27,31 @@ test("a user's powder file is kept and comes back after a restart; the community
   const community = reopened.powders().find((entry) => entry.source.origin === 'community')!;
   await reopened.remove(community.id);
   expect(reopened.powders()).toHaveLength(13);
+});
+
+test("saving a user's powder adds it, replaces it on a second save, and refuses a published entry", async () => {
+  const storage = memoryStore<ComponentEntry>();
+  const library = new ComponentLibrary(storage, []);
+  await library.ready;
+  const text = readFileSync(new URL('../../formats/test/fixtures/cc0/powders/Alliant_Red_Dot_-_2023_06_21_by_Tom24_2023.06.21.propellant', import.meta.url), 'utf8');
+  await library.importFile('Red Dot.propellant', text);
+  const mine = library.powders()[0]!;
+  const edited = { ...mine, value: { ...mine.value, product: 'Red Dot (edited)' } };
+  expect(await library.save(edited)).toBe(true);
+  expect(library.powders()).toHaveLength(1);
+  expect(library.powders()[0]!.value.product).toBe('Red Dot (edited)');
+  const published = communityComponents().find((entry) => entry.kind === 'propellant')!;
+  expect(await library.save(published)).toBe(false);
+  expect(await storage.list()).toHaveLength(1);
+});
+
+test('filterComponents keeps powders and projectiles only, by kind and every search word', () => {
+  const entries = [...communityComponents(), ...grtComponents()];
+  expect(filterComponents(entries, '', 'all').every((entry) => entry.kind !== 'caliber')).toBe(true);
+  expect(filterComponents(entries, '', 'propellant').every((entry) => entry.kind === 'propellant')).toBe(true);
+  expect(filterComponents(entries, 'Red Dot', 'propellant').length).toBeGreaterThan(0);
+  expect(filterComponents(entries, 'Red Dot', 'projectile')).toHaveLength(0);
+  expect(filterComponents(entries, 'no-such-component-xyz', 'all')).toHaveLength(0);
 });
 
 test('a file of another kind is refused with a message', async () => {

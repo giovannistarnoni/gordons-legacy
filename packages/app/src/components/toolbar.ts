@@ -41,6 +41,8 @@ export interface ToolbarActions {
   toggleView: (view: 'compare' | 'library') => void;
   /** Opens the warehouse dialog: the stock on the shelf. */
   showStock: () => void;
+  /** Opens the components browser: powders and projectiles, published and the user's own. */
+  showComponents: () => void;
   setUnits: (system: UnitSystem) => void;
   customizeUnits: () => void;
   toggleConverter: () => void;
@@ -93,6 +95,9 @@ export function toolbar(state: ToolbarState, actions: ToolbarActions, context: U
         </button>
         <button class="tool" @click=${actions.showStock}>
           ${icon('propellant')}<span>${t('stock.title')}</span>
+        </button>
+        <button class="tool" @click=${actions.showComponents}>
+          ${icon('projectile')}<span>${t('components.browser.title')}</span>
         </button>
       </div>
       <span class="spacer"></span>

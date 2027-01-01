@@ -2263,6 +2263,34 @@ dialog.stock-dialog {
   overflow: auto;
 }
 
+/* The powders-and-projectiles browser (components-dialog.ts): wide, scrollable inside. */
+dialog.components-dialog {
+  width: min(62rem, calc(100vw - 2rem));
+  max-width: none;
+}
+
+.components-dialog-body {
+  max-height: calc(100vh - 14rem);
+  overflow: auto;
+}
+
+/* The powder/projectile edit form (component-edit-dialog.ts): one field per line. */
+dialog.component-edit-dialog {
+  width: min(28rem, calc(100vw - 2rem));
+}
+
+dialog.component-edit-dialog form label {
+  display: block;
+  text-align: left;
+  margin: 0.6rem 0;
+}
+
+dialog.component-edit-dialog form label input,
+dialog.component-edit-dialog form label select {
+  width: 100%;
+  margin-top: 0.2rem;
+}
+
 /* The guided add/edit form (stock-item-dialog.ts): one field per line. */
 dialog.stock-item-dialog {
   width: min(28rem, calc(100vw - 2rem));

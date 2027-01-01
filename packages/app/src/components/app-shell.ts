@@ -50,6 +50,7 @@ import './new-load-dialog.ts';
 import './shortcuts-dialog.ts';
 import './settings-dialog.ts';
 import './stock-dialog.ts';
+import './components-dialog.ts';
 import { cloneSources } from '../state/load-copy.ts';
 import type { DocumentHeading } from './document-heading.ts';
 import { documentShortcut, isTextEntry } from '../state/keyboard-shortcuts.ts';
@@ -87,6 +88,7 @@ export class AppShell extends LitElement {
     settingsOpen: { state: true },
     archiveOpen: { state: true },
     stockOpen: { state: true },
+    componentsOpen: { state: true },
   };
 
   declare context: UiContext;
@@ -128,6 +130,8 @@ export class AppShell extends LitElement {
   declare archiveOpen: boolean;
   /** Whether the warehouse dialog is open (stock-dialog.ts). */
   declare stockOpen: boolean;
+  /** Whether the powders-and-projectiles browser is open (components-dialog.ts). */
+  declare componentsOpen: boolean;
   /** The browser's storage, or nothing when the browser refuses it (browser-storage.ts). */
   private readonly storage = browserStorage();
   private readonly store = new DocumentStore(this.storage, Date.now, 'deferred');
@@ -161,6 +165,7 @@ export class AppShell extends LitElement {
     this.syncOpen = false;
     this.archiveOpen = false;
     this.stockOpen = false;
+    this.componentsOpen = false;
     this.batchBusy = false;
     this.batchError = '';
     this.shortcutsOpen = false;
@@ -254,6 +259,7 @@ export class AppShell extends LitElement {
           reopen: () => this.reopenClosed(),
           toggleView: (view) => this.toggleView(view),
           showStock: () => (this.stockOpen = true),
+          showComponents: () => (this.componentsOpen = true),
           setUnits: (system) => this.setUnits(system),
           customizeUnits: () => (this.unitsOpen = true),
           toggleConverter: () => (this.converterOpen = !this.converterOpen),
@@ -364,6 +370,10 @@ export class AppShell extends LitElement {
         @save-stock=${(event: CustomEvent<StockItem>) => void this.keepStock(() => this.inventory.save(event.detail))}
         @remove-stock=${(event: CustomEvent<string>) => void this.keepStock(() => this.inventory.remove(event.detail))}
         @close=${() => (this.stockOpen = false)}></gl-stock-dialog>
+      <gl-components-dialog .open=${this.componentsOpen} .entries=${this.components.entries} .context=${this.context}
+        @save-component=${(event: CustomEvent<ComponentEntry>) => void this.components.save(event.detail)}
+        @remove-component=${(event: CustomEvent<string>) => void this.components.remove(event.detail)}
+        @close=${() => (this.componentsOpen = false)}></gl-components-dialog>
       <gl-shortcuts-dialog .open=${this.shortcutsOpen} .enabled=${this.settings.keyboardShortcuts} .context=${this.context}
         @shortcuts-change=${(event: CustomEvent<boolean>) => {
           this.settings = { ...this.settings, keyboardShortcuts: event.detail };
