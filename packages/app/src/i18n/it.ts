@@ -120,6 +120,7 @@ export const it: Messages = {
   'shooting.title': "Diario di tiro",
   'shooting.loaded': "Cartucce caricate",
   'shooting.summaryLoaded': "{count} caricate",
+  'shooting.record': "Ricarica",
   'shooting.measurements': "Misurazioni",
   'shooting.measurementsCount': "{count} colpi misurati",
   'shooting.seriesTitle': "Titolo della serie",

@@ -1,4 +1,5 @@
-import type { MeasurementSeries } from '@gordons-legacy/formats';
+import type { Load, MeasurementSeries } from '@gordons-legacy/formats';
+import type { Simulation } from '@gordons-legacy/engine';
 import type { RecordStore } from './indexed-db.ts';
 import { EntryConflict, isRevision, newRevision } from './entry-revision.ts';
 import { storedReading } from './stored-reading.ts';
@@ -27,12 +28,92 @@ export interface ShootingSession {
   loaded?: number;
   /** Chronograph measurements taken for this load in the session, in the load's own format. */
   measurements?: MeasurementSeries[];
+  /**
+   * The load as it was when the batch was recorded, in SI: a snapshot, so the record keeps every
+   * figure even if the library load is edited later. Written by the batch window (app-shell.ts);
+   * sessions added by hand have none.
+   */
+  record?: LoadRecord;
   /** Free-text note: range, conditions, results. */
   note: string;
   /** When the entry was last saved, ISO 8601. */
   updatedAt: string;
   /** Made anew at every write; an edit replaces the entry only at the revision it opened (entry-revision.ts). */
   revision?: string;
+}
+
+/**
+ * A load frozen at the moment a batch of it was made: the components, the geometry and the
+ * simulation that went with them. All quantities in SI base units, as in the load itself.
+ */
+export interface LoadRecord {
+  /** The cartridge's name. */
+  cartridge: string;
+  powderMaker: string;
+  powderProduct: string;
+  /** Powder mass, kg. */
+  chargeMass: number;
+  /** Powder temperature at firing, K. */
+  chargeTemperature: number;
+  /** The projectile's name as in the load. */
+  projectile: string;
+  projectileMaker: string;
+  projectileProduct: string;
+  /** Projectile mass, kg. */
+  projectileMass: number;
+  /** Projectile diameter, m. */
+  projectileDiameter: number;
+  /** Cartridge overall length, m. */
+  overallLength: number;
+  /** Case length, m. */
+  caseLength: number;
+  /** Case water capacity, m³. */
+  caseCapacity: number;
+  /** The gun's name as in the load's barrel. */
+  barrelName: string;
+  /** Barrel length, m. */
+  barrelLength: number;
+  /** Rifling twist, m per turn, when given. */
+  twistLength?: number;
+  /** Gun mass, kg, when given. */
+  gunMass?: number;
+  /** The cartridge standard's maximum pressure, Pa. */
+  maxPressure: number;
+  /** Simulated muzzle velocity, m/s, when the simulation succeeded. */
+  simulatedMuzzleVelocity?: number;
+  /** Simulated peak pressure, Pa, when the simulation succeeded. */
+  simulatedPeakPressure?: number;
+  /** The engine that produced the simulated figures. */
+  engine?: string;
+}
+
+/** The snapshot of a load for a diary record, with the simulation's figures when there are any. */
+export function loadRecord(load: Load, simulation?: Simulation): LoadRecord {
+  return {
+    cartridge: load.cartridge.name,
+    powderMaker: load.propellant.maker,
+    powderProduct: load.propellant.product,
+    chargeMass: load.charge.mass,
+    chargeTemperature: load.charge.temperature,
+    projectile: load.projectile.name,
+    projectileMaker: load.projectile.maker,
+    projectileProduct: load.projectile.product,
+    projectileMass: load.projectile.mass,
+    projectileDiameter: load.projectile.diameter,
+    overallLength: load.cartridge.overallLength,
+    caseLength: load.cartridge.caseLength,
+    caseCapacity: load.cartridge.caseCapacity,
+    barrelName: load.barrel.name,
+    barrelLength: load.barrel.length,
+    ...(load.barrel.twistLength === undefined ? {} : { twistLength: load.barrel.twistLength }),
+    ...(load.barrel.gunMass === undefined ? {} : { gunMass: load.barrel.gunMass }),
+    maxPressure: load.cartridge.maxPressure,
+    ...(simulation === undefined ? {} : {
+      simulatedMuzzleVelocity: simulation.muzzleVelocity,
+      simulatedPeakPressure: simulation.maxPressure,
+      engine: simulation.engine,
+    }),
+  };
 }
 
 export type ShootingLogStorage = RecordStore<ShootingSession>;
@@ -134,12 +215,14 @@ function checked(entry: ShootingSession): ShootingSession[] {
   const loaded = typeof entry.loaded === 'number' && Number.isFinite(entry.loaded) && entry.loaded >= 0
     ? { loaded: Math.floor(entry.loaded) } : {};
   const measurements = checkedMeasurements(entry.measurements);
+  const record = checkedLoadRecord(entry.record);
   const updatedAt = typeof entry.updatedAt === 'string' && entry.updatedAt !== '' ? entry.updatedAt : new Date(0).toISOString();
   const revision = typeof entry.revision === 'string' ? { revision: entry.revision } : {};
   return [{
     id: entry.id, date: entry.date, ...loadId, loadTitle: entry.loadTitle,
     firearm: entry.firearm, ...rounds, ...loaded,
     ...(measurements === undefined ? {} : { measurements }),
+    ...(record === undefined ? {} : { record }),
     note: typeof entry.note === 'string' ? entry.note : '',
     updatedAt, ...revision,
   }];
@@ -162,6 +245,49 @@ function checkedMeasurements(value: unknown): MeasurementSeries[] | undefined {
     return charges.length === 0 ? [] : [{ title: (entry as MeasurementSeries).title, showInReport: (entry as MeasurementSeries).showInReport === true, charges }];
   });
   return series.length === 0 ? undefined : series;
+}
+
+/** A stored load snapshot, or undefined when damaged: a record without its core figures is dropped. */
+function checkedLoadRecord(value: unknown): LoadRecord | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const record = value as LoadRecord;
+  const finite = (number: unknown): number | undefined =>
+    typeof number === 'number' && Number.isFinite(number) && number >= 0 ? number : undefined;
+  const chargeMass = finite(record.chargeMass);
+  const chargeTemperature = finite(record.chargeTemperature);
+  const projectileMass = finite(record.projectileMass);
+  const projectileDiameter = finite(record.projectileDiameter);
+  const overallLength = finite(record.overallLength);
+  const caseLength = finite(record.caseLength);
+  const caseCapacity = finite(record.caseCapacity);
+  const barrelLength = finite(record.barrelLength);
+  const maxPressure = finite(record.maxPressure);
+  if (typeof record.cartridge !== 'string' || record.cartridge === '' || typeof record.projectile !== 'string'
+    || chargeMass === undefined || chargeTemperature === undefined || projectileMass === undefined
+    || projectileDiameter === undefined || overallLength === undefined || caseLength === undefined
+    || caseCapacity === undefined || barrelLength === undefined || maxPressure === undefined) return undefined;
+  const twistLength = finite(record.twistLength);
+  const gunMass = finite(record.gunMass);
+  const simulatedMuzzleVelocity = finite(record.simulatedMuzzleVelocity);
+  const simulatedPeakPressure = finite(record.simulatedPeakPressure);
+  return {
+    cartridge: record.cartridge,
+    powderMaker: typeof record.powderMaker === 'string' ? record.powderMaker : '',
+    powderProduct: typeof record.powderProduct === 'string' ? record.powderProduct : '',
+    chargeMass, chargeTemperature,
+    projectile: record.projectile,
+    projectileMaker: typeof record.projectileMaker === 'string' ? record.projectileMaker : '',
+    projectileProduct: typeof record.projectileProduct === 'string' ? record.projectileProduct : '',
+    projectileMass, projectileDiameter, overallLength, caseLength, caseCapacity,
+    barrelName: typeof record.barrelName === 'string' ? record.barrelName : '',
+    barrelLength,
+    ...(twistLength === undefined ? {} : { twistLength }),
+    ...(gunMass === undefined ? {} : { gunMass }),
+    maxPressure,
+    ...(simulatedMuzzleVelocity === undefined ? {} : { simulatedMuzzleVelocity }),
+    ...(simulatedPeakPressure === undefined ? {} : { simulatedPeakPressure }),
+    ...(typeof record.engine === 'string' && record.engine !== '' ? { engine: record.engine } : {}),
+  };
 }
 
 function isIsoDate(value: unknown): value is string {

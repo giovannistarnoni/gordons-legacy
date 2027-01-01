@@ -120,6 +120,7 @@ export const de: Messages = {
   'shooting.title': "Schießprotokoll",
   'shooting.loaded': "Geladene Patronen",
   'shooting.summaryLoaded': "{count} geladen",
+  'shooting.record': "Ladung",
   'shooting.measurements': "Messungen",
   'shooting.measurementsCount': "{count} Schuss gemessen",
   'shooting.seriesTitle': "Serienname",

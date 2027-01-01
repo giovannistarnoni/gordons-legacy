@@ -34,7 +34,7 @@ import { choosableFirearms, FirearmLibrary, firearmFromLoad, withFirearm, type F
 import { cachedFirearms, fetchFirearms } from '../state/published-firearms.ts';
 import { readBackup, writeBackup } from '../state/backup.ts';
 import { Inventory, type StockItem, type Use } from '../state/inventory.ts';
-import { ShootingLog, type ShootingSession } from '../state/shooting-log.ts';
+import { loadRecord, ShootingLog, type ShootingSession } from '../state/shooting-log.ts';
 import './batch-dialog.ts';
 import './sync-dialog.ts';
 import type { FirearmSave } from './firearm-dialog.ts';
@@ -108,7 +108,7 @@ export class AppShell extends LitElement {
   /** The gun in the gun dialog: its stored id and revision once it has been saved. */
   declare editedFirearm: { firearm: Firearm; id?: string; revision?: string } | undefined;
   /** The saved load a batch is being recorded of (batch-dialog.ts); undefined when none. */
-  declare batch: { name: string; load: Load } | undefined;
+  declare batch: { name: string; load: Load; loadId?: string } | undefined;
   /** Whether the bench ↔ phone exchange is open (sync-dialog.ts). */
   declare syncOpen: boolean;
   /** True while a batch is being taken off the shelf. */
@@ -357,7 +357,7 @@ export class AppShell extends LitElement {
       <gl-sync-dialog .open=${this.syncOpen} .library=${this.library} .inventory=${this.inventory} .context=${this.context}
         @close=${() => (this.syncOpen = false)}></gl-sync-dialog>
       <gl-batch-dialog .batch=${this.batch} .items=${this.inventory.entries} .busy=${this.batchBusy} .error=${this.batchError} .context=${this.context}
-        @use-stock=${(event: CustomEvent<Use[]>) => void this.useStock(event.detail)}
+        @use-stock=${(event: CustomEvent<{ uses: Use[]; rounds: number }>) => void this.useStock(event.detail)}
         @close=${() => (this.batch = undefined)}></gl-batch-dialog>
       <gl-converter-dialog .open=${this.converterOpen} .context=${this.context} @close=${() => (this.converterOpen = false)}></gl-converter-dialog>
       <gl-new-load-dialog .open=${this.newLoadOpen} .entries=${this.components.entries} .stock=${this.inventory.entries} .context=${this.context}
@@ -793,7 +793,7 @@ export class AppShell extends LitElement {
   private recordBatch(entryId: string): void {
     const entry = this.library.entries.find((candidate) => candidate.id === entryId);
     if (entry) {
-      this.batch = { name: entry.name, load: entry.load };
+      this.batch = { name: entry.name, load: entry.load, loadId: entry.id };
       this.batchError = '';
     }
   }
@@ -802,7 +802,10 @@ export class AppShell extends LitElement {
   private recordActiveBatch(): void {
     const active = this.store.active;
     if (active) {
-      this.batch = { name: active.name.replace(/\.json$/i, ''), load: active.load };
+      this.batch = {
+        name: active.name.replace(/\.json$/i, ''), load: active.load,
+        ...(active.libraryId === undefined ? {} : { loadId: active.libraryId }),
+      };
       this.batchError = '';
     }
   }
@@ -834,19 +837,35 @@ export class AppShell extends LitElement {
   }
 
   /**
-   * Takes a batch off the shelf; the dialog stays open, with its error in it, if the write failed. A
-   * write finishing after its dialog was closed, and another batch opened, leaves that one alone (#32).
+   * Takes a batch off the shelf and writes its diary record (state/shooting-log.ts): the load as it
+   * was, the gun, the cartridges made and the simulation's figures. The dialog stays open, with its
+   * error in it, if the shelf write failed; a diary failure after the shelf write is reported in
+   * `openErrors` instead, since retrying would take the stock twice. A write finishing after its
+   * dialog was closed, and another batch opened, leaves that one alone (#32).
    */
-  private async useStock(uses: Use[]): Promise<void> {
+  private async useStock(detail: { uses: Use[]; rounds: number }): Promise<void> {
     const batch = this.batch;
     if (this.batchBusy || !batch) return;
     this.batchBusy = true;
     this.batchError = '';
-    const written = await this.keepStock(() => this.inventory.use(uses));
+    const written = await this.keepStock(() => this.inventory.use(detail.uses));
     this.batchBusy = false;
     if (this.batch !== batch) return;
-    if (written) this.batch = undefined;
-    else this.batchError = this.openErrors[0] ?? '';
+    if (!written) {
+      this.batchError = this.openErrors[0] ?? '';
+      return;
+    }
+    this.batch = undefined;
+    const result = this.context.engine.simulate(batch.load);
+    await this.keepSession(() => this.shooting.save({
+      date: new Date().toISOString().slice(0, 10),
+      loadTitle: batch.name,
+      ...(batch.loadId === undefined ? {} : { loadId: batch.loadId }),
+      firearm: batch.load.barrel.name,
+      loaded: detail.rounds,
+      note: '',
+      record: loadRecord(batch.load, result.ok ? result.simulation : undefined),
+    }));
   }
 
   /** Removes a gun from the library view; a refused removal is reported. True when written. */

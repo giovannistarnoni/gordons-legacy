@@ -141,6 +141,8 @@ export class ShootingSessionDialog extends LitElement {
       ...(rounds === undefined ? {} : { rounds }),
       ...(loaded === undefined ? {} : { loaded }),
       ...(measurements === undefined ? {} : { measurements }),
+      // The snapshot the batch window wrote is not edited here: keep it as it was.
+      ...(this.draft?.record === undefined ? {} : { record: this.draft.record }),
       ...(this.draft ? { id: this.draft.id, revision: this.draft.revision } : {}),
     };
     this.dispatchEvent(new CustomEvent('save-session', { detail: session, bubbles: true }));

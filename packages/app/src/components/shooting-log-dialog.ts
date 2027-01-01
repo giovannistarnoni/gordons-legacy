@@ -56,7 +56,7 @@ export class ShootingLogDialog extends LitElement {
   }
 
   protected override render() {
-    const { t } = this.context;
+    const { t, quantity } = this.context;
     const totals = sessionTotals(this.sessions);
     const needle = this.filter.trim().toLowerCase();
     const shown = sortSessions(this.sessions).filter((session) =>
@@ -90,7 +90,7 @@ export class ShootingLogDialog extends LitElement {
           : html`<div class="table-scroll"><table class="data-table">
               <thead><tr>
                 <th>${t('shooting.date')}</th><th>${t('shooting.load')}</th><th>${t('shooting.firearm')}</th>
-                <th>${t('shooting.loaded')}</th><th>${t('shooting.rounds')}</th><th>${t('shooting.measurements')}</th><th>${t('shooting.note')}</th><td></td>
+                <th>${t('shooting.loaded')}</th><th>${t('shooting.rounds')}</th><th>${t('shooting.record')}</th><th>${t('shooting.measurements')}</th><th>${t('shooting.note')}</th><td></td>
               </tr></thead>
               <tbody>${shown.map((session) => html`<tr>
                 <td>${session.date}</td>
@@ -98,6 +98,7 @@ export class ShootingLogDialog extends LitElement {
                 <td>${session.firearm}</td>
                 <td>${session.loaded === undefined ? '' : session.loaded}</td>
                 <td>${session.rounds === undefined ? '' : session.rounds}</td>
+                <td>${session.record === undefined ? '' : `${session.record.powderMaker} ${session.record.powderProduct} · ${quantity(session.record.chargeMass, 'chargeMass')} · ${session.record.projectile}${session.record.simulatedMuzzleVelocity === undefined ? '' : ` · ${quantity(session.record.simulatedMuzzleVelocity, 'velocity')}`}`}</td>
                 <td>${measuredShotCount(session) === 0 ? '' : t('shooting.measurementsCount', { count: String(measuredShotCount(session)) })}</td>
                 <td>${session.note}</td>
                 <td class="actions">

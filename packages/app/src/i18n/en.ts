@@ -119,6 +119,7 @@ export const en = {
   'shooting.title': "Shooting diary",
   'shooting.loaded': "Cartridges loaded",
   'shooting.summaryLoaded': "{count} loaded",
+  'shooting.record': "Load record",
   'shooting.measurements': "Measurements",
   'shooting.measurementsCount': "{count} shots measured",
   'shooting.seriesTitle': "Series title",
