@@ -2226,18 +2226,25 @@ main:has(.load-editor.concern-danger)::before {
 /* The warehouse summary above the list: one chip per kind, plus the low-stock count. */
 .stock-summary {
   display: flex;
-  gap: 0.5rem 1rem;
+  gap: 0.4rem 1rem;
   flex-wrap: wrap;
-  margin: 0.5rem 0;
-  color: var(--muted);
+  align-items: baseline;
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--grid);
+  border-radius: 0.4rem;
+  background: var(--panel-bg, var(--bg));
+  font-size: 1rem;
 }
 
 .stock-summary-title {
-  font-weight: 600;
-  color: inherit;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .stock-summary-low {
+  font-weight: 600;
   color: var(--warn-fg);
 }
 
