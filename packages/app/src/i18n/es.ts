@@ -132,6 +132,8 @@ export const es: Messages = {
   'stock.kind.projectile': "Proyectiles",
   'stock.kind.case': "Vainas",
   'stock.remove': "Quitar {name} de las existencias",
+  'stock.edit': "Editar {name}",
+  'stock.itemInvalid': "Dé al artículo un nombre y una cantidad de cero o más.",
   'stock.recordBatchOf': "Registrar una serie de {name}",
   'stock.rounds': "Cartuchos cargados",
   'stock.uses': "Sacado de la estantería",

@@ -2238,6 +2238,23 @@ dialog.stock-dialog {
   overflow: auto;
 }
 
+/* The guided add/edit form (stock-item-dialog.ts): one field per line. */
+dialog.stock-item-dialog {
+  width: min(28rem, calc(100vw - 2rem));
+}
+
+dialog.stock-item-dialog form label {
+  display: block;
+  text-align: left;
+  margin: 0.6rem 0;
+}
+
+dialog.stock-item-dialog form label input,
+dialog.stock-item-dialog form label select {
+  width: 100%;
+  margin-top: 0.2rem;
+}
+
 .sync-dialog canvas,
 .sync-dialog video {
   display: block;

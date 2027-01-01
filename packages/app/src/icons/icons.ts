@@ -3,7 +3,7 @@
 import { html, nothing, svg, type SVGTemplateResult, type TemplateResult } from 'lit';
 
 export type IconName =
-  | 'new' | 'open' | 'save' | 'save-as' | 'export' | 'print' | 'close' | 'add'
+  | 'new' | 'open' | 'save' | 'save-as' | 'export' | 'print' | 'close' | 'add' | 'edit'
   | 'settings' | 'info' | 'help' | 'warning' | 'error'
   | 'cartridge' | 'projectile' | 'propellant' | 'barrel' | 'ladder' | 'measurement'
   | 'compare' | 'chart' | 'table' | 'harmonics'
@@ -28,6 +28,8 @@ export const ICONS: Record<IconName, SVGTemplateResult> = {
   print: svg`<path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"/><path d="M7 14h10v6H7z"/>`,
   close: svg`<path d="M6 6l12 12M18 6L6 18"/>`,
   add: svg`<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>`,
+  // Pencil.
+  edit: svg`<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/>`,
   // Three sliders.
   settings: svg`<path d="M4 6h2M10 6h10M4 12h9M17 12h3M4 18h4M12 18h8"/><circle cx="8" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>`,
   info: svg`<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"/>`,

@@ -5,10 +5,12 @@ import { icon } from '../icons/icons.ts';
 import { filterStock, lowStock, PRIMER_TYPES, STOCK_KINDS, type PrimerType, type StockItem, type StockKind, type StockKindFilter } from '../state/inventory.ts';
 import { displayUnit, formatEditable, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
+import './stock-item-dialog.ts';
 
 /**
  * `<gl-stock-view>`: the stock on the shelf (issues #10, #21), in the library view below the guns. Every
- * cell is edited in place and saved when it is left. Rows are keyed by item, so that a row moving in the
+ * cell is edited in place and saved when it is left, and the guided form (stock-item-dialog.ts) adds
+ * or fully edits an item in one go. Rows are keyed by item, so that a row moving in the
  * order after a rename keeps its own inputs, focus included. Inputs show the stored value live: an edit
  * refused (another tab changed the item first) goes back to what is stored, not the text typed (#32). Fires `save-stock` with an item (no `id` for a new
  * one) and `remove-stock` with an id; the shell keeps the stock.
@@ -21,6 +23,7 @@ export class StockView extends LitElement {
     filter: { state: true },
     kindFilter: { state: true },
     addKind: { state: true },
+    editing: { state: true },
   };
 
   declare items: StockItem[];
@@ -33,6 +36,8 @@ export class StockView extends LitElement {
   declare kindFilter: StockKindFilter;
   /** The kind the "Add an item" button creates. */
   declare addKind: StockKind;
+  /** The item in the guided add/edit form (stock-item-dialog.ts), or none; a new one has no `id` yet. */
+  declare editing: (StockItem | Omit<StockItem, 'id'>) | undefined;
 
   constructor() {
     super();
@@ -41,6 +46,7 @@ export class StockView extends LitElement {
     this.filter = '';
     this.kindFilter = 'all';
     this.addKind = 'powder';
+    this.editing = undefined;
   }
 
   protected override createRenderRoot(): HTMLElement {
@@ -64,7 +70,7 @@ export class StockView extends LitElement {
               ${STOCK_KINDS.map((kind) => html`<option value=${kind} ?selected=${kind === this.addKind}>${t(`stock.kind.${kind}`)}</option>`)}
             </select>
           </label>
-          <button @click=${() => this.fire('save-stock', { kind: this.addKind, name: '', quantity: 0 })}>${icon('add')} ${t('stock.add')}</button>
+          <button @click=${() => (this.editing = { kind: this.addKind, name: '', quantity: 0, updatedAt: '' })}>${icon('add')} ${t('stock.add')}</button>
         </header>
         <p class="note">${t('stock.help')}</p>
         <div class="stock-controls">
@@ -93,6 +99,8 @@ export class StockView extends LitElement {
             </table></div>`}
         <datalist id="stock-powder-makers">${makers.map((maker) => html`<option value=${maker}></option>`)}</datalist>
         <datalist id="stock-powder-products">${products.map((product) => html`<option value=${product}></option>`)}</datalist>
+        <gl-stock-item-dialog .open=${this.editing !== undefined} .draft=${this.editing} .powderModels=${this.powderModels} .context=${this.context}
+          @close=${() => (this.editing = undefined)}></gl-stock-item-dialog>
       </section>
     `;
   }
@@ -112,7 +120,10 @@ export class StockView extends LitElement {
       </td>
       <td class="number">${this.amountInput(item, 'quantity')}</td>
       <td class="number">${this.amountInput(item, 'lowStock')}</td>
-      <td>
+      <td class="row-actions">
+        <button aria-label=${t('stock.edit', { name })} title=${t('stock.edit', { name })} @click=${() => (this.editing = item)}>
+          ${icon('edit')}
+        </button>
         <button class="remove" aria-label=${t('stock.remove', { name })} title=${t('stock.remove', { name })}
           @click=${() => { if (window.confirm(t('library.confirmRemove', { name }))) this.fire('remove-stock', item.id); }}>
           ${icon('close')}

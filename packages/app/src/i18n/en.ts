@@ -131,6 +131,8 @@ export const en = {
   'stock.kind.projectile': "Projectiles",
   'stock.kind.case': "Cases",
   'stock.remove': "Remove {name} from the stock",
+  'stock.edit': "Edit {name}",
+  'stock.itemInvalid': "Give the item a name and a quantity of zero or more.",
   'stock.recordBatchOf': "Record a batch of {name}",
   'stock.rounds': "Rounds loaded",
   'stock.uses': "Taken off the shelf",
