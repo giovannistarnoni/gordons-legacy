@@ -129,8 +129,9 @@ export type CommunitySource = 'repository' | 'cache' | 'bundled';
 
 /**
  * Powders, projectiles and calibers to choose from: the community's and GRT's, bundled with the app and
- * then taken from the data repository, and the user's own, imported from GRT files and kept in the
- * browser. Listeners are told after every change.
+ * then taken from the data repository, and the user's own, imported from GRT files and kept on the
+ * server archive (`remote-storage.ts`, store `components`), like loads and guns. Listeners are told
+ * after every change.
  */
 export class ComponentLibrary {
   entries: ComponentEntry[];
@@ -269,6 +270,16 @@ export class ComponentLibrary {
     this.entries = [...this.entries, valid];
     this.changed();
     return true;
+  }
+
+  /** Reads the stored entries again, as `Library.refresh` does: after a migration, the server holds
+   * what this browser just moved there. */
+  async refresh(): Promise<void> {
+    await this.whenRead();
+    const stored = await this.store.list();
+    const held = new Set(this.entries.map((entry) => entry.id));
+    this.entries = [...this.entries, ...stored.flatMap(checked).filter((entry) => !held.has(entry.id))];
+    this.changed();
   }
 
   /** Removes one of the user's components (the published ones stay). */

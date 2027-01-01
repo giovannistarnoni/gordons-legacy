@@ -7,8 +7,8 @@ import { newUuid } from './uuid.ts';
 /**
  * The reloader's stock (issues #10 and #21): powders, primers, projectiles and cases, each with the
  * quantity on the shelf and the level under which it should be bought again. Recording a batch of a load
- * takes what the batch used off the shelf. It lives beside the library in the browser's storage and goes
- * into the same backup file.
+ * takes what the batch used off the shelf. It lives on the server archive (store `inventory`,
+ * `remote-storage.ts`), like loads and guns, and goes into the same backup file.
  */
 
 export type StockKind = 'powder' | 'primer' | 'projectile' | 'case';

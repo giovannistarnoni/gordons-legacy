@@ -137,9 +137,9 @@ export class AppShell extends LitElement {
   private lastSaveError = '';
   /** Why the last write to the archive folder failed, as shown to the user. */
   private lastArchiveError = '';
-  private readonly components = new ComponentLibrary(indexedDbStore<ComponentEntry>('components'));
+  private readonly components = new ComponentLibrary(remoteStorage<ComponentEntry>('components'));
   private readonly firearms = new FirearmLibrary(remoteStorage<FirearmEntry>('firearms'));
-  private readonly inventory = new Inventory(indexedDbStore<StockItem>('inventory'));
+  private readonly inventory = new Inventory(remoteStorage<StockItem>('inventory'));
   private settings: Settings = loadSettings(this.storage, navigator.languages);
 
   constructor() {
@@ -183,19 +183,22 @@ export class AppShell extends LitElement {
   }
 
   /**
-   * The archive of loads and guns lives on the server (tools/server/archive-api.py); whatever this
-   * browser's IndexedDB still holds moves there once, and the browser's copy is emptied, so that the
-   * archive never splits in two (archive-migration.ts). A failed reading means the archive or the
-   * browser's storage refused: the migration tries again at the next start.
+   * The archive of loads, guns, own components and warehouse lives on the server
+   * (tools/server/archive-api.py); whatever this browser's IndexedDB still holds moves there once,
+   * and the browser's copy is emptied, so that the archive never splits in two (archive-migration.ts).
+   * A failed reading means the archive or the browser's storage refused: the migration tries again at
+   * the next start.
    */
   private migrateArchive(): void {
     void (async () => {
       try {
-        await Promise.all([this.library.ready, this.firearms.ready]);
+        await Promise.all([this.library.ready, this.firearms.ready, this.components.ready, this.inventory.ready]);
         const moved = await migrateLocalArchive(remoteStorage<LibraryEntry>('library'), indexedDbStorage());
         const movedGuns = await migrateLocalArchive(remoteStorage<FirearmEntry>('firearms'), indexedDbStore<FirearmEntry>('firearms'));
-        if (moved + movedGuns > 0) {
-          await Promise.all([this.library.refresh(), this.firearms.refresh()]);
+        const movedComponents = await migrateLocalArchive(remoteStorage<ComponentEntry>('components'), indexedDbStore<ComponentEntry>('components'));
+        const movedStock = await migrateLocalArchive(remoteStorage<StockItem>('inventory'), indexedDbStore<StockItem>('inventory'));
+        if (moved + movedGuns + movedComponents + movedStock > 0) {
+          await Promise.all([this.library.refresh(), this.firearms.refresh(), this.components.refresh(), this.inventory.refresh()]);
         }
       } catch {
         // Nothing to do but try again at the next start: the browser's copy is emptied only once up.

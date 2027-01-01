@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-The archive API: the user's loads and guns as JSON records on the server, so that one archive serves
-every browser instead of living in each one's IndexedDB (docs/PROGRESS.md, Decisions).
+The archive API: the user's loads, guns, own components and warehouse as JSON records on the
+server, so that one archive serves every browser instead of living in each one's IndexedDB
+(docs/PROGRESS.md, Decisions).
 
 Served by balistica-archive.service on 127.0.0.1:8787; Caddy proxies `/api/*` to it.
 
@@ -42,7 +43,7 @@ from urllib.parse import unquote, urlparse
 
 ARCHIVE_DIR = os.environ.get("ARCHIVE_DIR", "/srv/balistica/archive")
 DOCUMENTS_DIR = os.environ.get("DOCUMENTS_DIR", "/srv/balistica/documents")
-STORES = ("library", "firearms")
+STORES = ("library", "firearms", "components", "inventory")
 PORT = int(os.environ.get("PORT", "8787"))
 # A load or a record is a few kilobytes, photos included; 8 MiB is room to spare and a bound, so a
 # declared length is never read without limit into memory.
