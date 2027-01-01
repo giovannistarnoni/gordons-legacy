@@ -173,6 +173,21 @@ export function lowStock(items: readonly StockItem[]): StockItem[] {
   return items.filter((item) => item.lowStock !== undefined && item.quantity <= item.lowStock);
 }
 
+/** How much of one kind is on the shelf: how many items, and their quantities summed (kg for powder, a count for the rest). */
+export interface StockKindTotal {
+  kind: StockKind;
+  items: number;
+  total: number;
+}
+
+/** The warehouse's totals, one per kind in `STOCK_KINDS` order, for the summary above the list. */
+export function stockTotals(items: readonly StockItem[]): StockKindTotal[] {
+  return STOCK_KINDS.map((kind) => {
+    const ofKind = items.filter((item) => item.kind === kind);
+    return { kind, items: ofKind.length, total: ofKind.reduce((sum, item) => sum + item.quantity, 0) };
+  });
+}
+
 /** The warehouse's kind filter: every kind, or one of them. */
 export type StockKindFilter = 'all' | StockKind;
 

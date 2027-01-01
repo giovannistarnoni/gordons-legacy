@@ -2223,6 +2223,24 @@ main:has(.load-editor.concern-danger)::before {
   flex: 1 1 16rem;
 }
 
+/* The warehouse summary above the list: one chip per kind, plus the low-stock count. */
+.stock-summary {
+  display: flex;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+  margin: 0.5rem 0;
+  color: var(--muted);
+}
+
+.stock-summary-title {
+  font-weight: 600;
+  color: inherit;
+}
+
+.stock-summary-low {
+  color: var(--warn-fg);
+}
+
 /* The warehouse dialog (stock-dialog.ts): wide, scrollable inside. */
 dialog.stock-dialog {
   width: min(62rem, calc(100vw - 2rem));

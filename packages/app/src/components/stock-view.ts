@@ -2,7 +2,7 @@ import { html, LitElement, nothing } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { icon } from '../icons/icons.ts';
-import { filterStock, lowStock, PRIMER_TYPES, STOCK_KINDS, type PrimerType, type StockItem, type StockKind, type StockKindFilter } from '../state/inventory.ts';
+import { filterStock, lowStock, PRIMER_TYPES, STOCK_KINDS, stockTotals, type PrimerType, type StockItem, type StockKind, type StockKindFilter } from '../state/inventory.ts';
 import { displayUnit, formatEditable, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
 import './stock-item-dialog.ts';
@@ -87,6 +87,12 @@ export class StockView extends LitElement {
             ${STOCK_KINDS.map((kind) => html`<option value=${kind} ?selected=${kind === this.kindFilter}>${t(`stock.kind.${kind}`)} (${this.items.filter((item) => item.kind === kind).length})</option>`)}
           </select>
         </div>
+        <div class="stock-summary" role="status">
+          <span class="stock-summary-title">${t('stock.summary')}</span>
+          <span>${t('stock.summaryItems', { count: String(this.items.length) })}</span>
+          ${stockTotals(this.items).map(({ kind, items: count, total }) => html`<span>${t(`stock.kind.${kind}`)}: ${t('stock.summaryItems', { count: String(count) })} · ${this.totalShown(kind, total)}</span>`)}
+          <span class="stock-summary-low">${t('stock.summaryLow', { count: String(low.length) })}</span>
+        </div>
         ${low.length > 0 ? html`<p class="warning" role="status">${t('stock.low', { names: low.map((item) => item.name || t(`stock.kind.${item.kind}`)).join(', ') })}</p>` : nothing}
         ${sorted.length === 0
           ? html`<p class="empty-message">${t(this.items.length === 0 ? 'stock.empty' : 'stock.noMatch')}</p>`
@@ -162,6 +168,12 @@ export class StockView extends LitElement {
             this.fire('save-stock', next);
           }} /></label>
     </td></tr>`;
+  }
+
+  /** A kind's total in the item's unit: powder by the chosen mass unit, the rest a count. */
+  private totalShown(kind: StockKind, total: number): string {
+    const unit = kind === 'powder' ? displayUnit('powderStock', this.context.units) : undefined;
+    return unit ? `${formatEditable(unit.fromSi(total), unit.decimals)} ${unit.symbol}` : String(total);
   }
 
   /** A quantity in the item's unit: powder by the chosen mass unit, the rest a count. */
