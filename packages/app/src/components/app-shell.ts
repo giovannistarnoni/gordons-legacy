@@ -34,6 +34,7 @@ import { choosableFirearms, FirearmLibrary, firearmFromLoad, withFirearm, type F
 import { cachedFirearms, fetchFirearms } from '../state/published-firearms.ts';
 import { readBackup, writeBackup } from '../state/backup.ts';
 import { Inventory, type StockItem, type Use } from '../state/inventory.ts';
+import { ShootingLog, type ShootingSession } from '../state/shooting-log.ts';
 import './batch-dialog.ts';
 import './sync-dialog.ts';
 import type { FirearmSave } from './firearm-dialog.ts';
@@ -51,6 +52,7 @@ import './shortcuts-dialog.ts';
 import './settings-dialog.ts';
 import './stock-dialog.ts';
 import './components-dialog.ts';
+import './shooting-log-dialog.ts';
 import { cloneSources } from '../state/load-copy.ts';
 import type { DocumentHeading } from './document-heading.ts';
 import { documentShortcut, isTextEntry } from '../state/keyboard-shortcuts.ts';
@@ -89,6 +91,7 @@ export class AppShell extends LitElement {
     archiveOpen: { state: true },
     stockOpen: { state: true },
     componentsOpen: { state: true },
+    shootingOpen: { state: true },
   };
 
   declare context: UiContext;
@@ -132,6 +135,8 @@ export class AppShell extends LitElement {
   declare stockOpen: boolean;
   /** Whether the powders-and-projectiles browser is open (components-dialog.ts). */
   declare componentsOpen: boolean;
+  /** Whether the shooting diary is open (shooting-log-dialog.ts). */
+  declare shootingOpen: boolean;
   /** The browser's storage, or nothing when the browser refuses it (browser-storage.ts). */
   private readonly storage = browserStorage();
   private readonly store = new DocumentStore(this.storage, Date.now, 'deferred');
@@ -144,6 +149,7 @@ export class AppShell extends LitElement {
   private readonly components = new ComponentLibrary(remoteStorage<ComponentEntry>('components'));
   private readonly firearms = new FirearmLibrary(remoteStorage<FirearmEntry>('firearms'));
   private readonly inventory = new Inventory(remoteStorage<StockItem>('inventory'));
+  private readonly shooting = new ShootingLog(remoteStorage<ShootingSession>('sessions'));
   private settings: Settings = loadSettings(this.storage, navigator.languages);
 
   constructor() {
@@ -166,6 +172,7 @@ export class AppShell extends LitElement {
     this.archiveOpen = false;
     this.stockOpen = false;
     this.componentsOpen = false;
+    this.shootingOpen = false;
     this.batchBusy = false;
     this.batchError = '';
     this.shortcutsOpen = false;
@@ -180,6 +187,7 @@ export class AppShell extends LitElement {
     this.firearms.subscribe(() => this.requestUpdate());
     this.inventory.subscribe(() => this.requestUpdate());
     this.components.subscribe(() => this.requestUpdate());
+    this.shooting.subscribe(() => this.requestUpdate());
     void this.components.useRepository(indexedDbDataCache(), (url) => fetch(url));
     // Ask the browser not to clear the library under storage pressure; it may still refuse.
     void navigator.storage?.persist?.();
@@ -197,13 +205,14 @@ export class AppShell extends LitElement {
   private migrateArchive(): void {
     void (async () => {
       try {
-        await Promise.all([this.library.ready, this.firearms.ready, this.components.ready, this.inventory.ready]);
+        await Promise.all([this.library.ready, this.firearms.ready, this.components.ready, this.inventory.ready, this.shooting.ready]);
         const moved = await migrateLocalArchive(remoteStorage<LibraryEntry>('library'), indexedDbStorage());
         const movedGuns = await migrateLocalArchive(remoteStorage<FirearmEntry>('firearms'), indexedDbStore<FirearmEntry>('firearms'));
         const movedComponents = await migrateLocalArchive(remoteStorage<ComponentEntry>('components'), indexedDbStore<ComponentEntry>('components'));
         const movedStock = await migrateLocalArchive(remoteStorage<StockItem>('inventory'), indexedDbStore<StockItem>('inventory'));
-        if (moved + movedGuns + movedComponents + movedStock > 0) {
-          await Promise.all([this.library.refresh(), this.firearms.refresh(), this.components.refresh(), this.inventory.refresh()]);
+        const movedSessions = await migrateLocalArchive(remoteStorage<ShootingSession>('sessions'), indexedDbStore<ShootingSession>('sessions'));
+        if (moved + movedGuns + movedComponents + movedStock + movedSessions > 0) {
+          await Promise.all([this.library.refresh(), this.firearms.refresh(), this.components.refresh(), this.inventory.refresh(), this.shooting.refresh()]);
         }
       } catch {
         // Nothing to do but try again at the next start: the browser's copy is emptied only once up.
@@ -260,6 +269,7 @@ export class AppShell extends LitElement {
           toggleView: (view) => this.toggleView(view),
           showStock: () => (this.stockOpen = true),
           showComponents: () => (this.componentsOpen = true),
+          showShooting: () => (this.shootingOpen = true),
           setUnits: (system) => this.setUnits(system),
           customizeUnits: () => (this.unitsOpen = true),
           toggleConverter: () => (this.converterOpen = !this.converterOpen),
@@ -374,6 +384,10 @@ export class AppShell extends LitElement {
         @save-component=${(event: CustomEvent<ComponentEntry>) => void this.components.save(event.detail)}
         @remove-component=${(event: CustomEvent<string>) => void this.components.remove(event.detail)}
         @close=${() => (this.componentsOpen = false)}></gl-components-dialog>
+      <gl-shooting-log-dialog .open=${this.shootingOpen} .sessions=${this.shooting.entries} .loads=${this.library.entries} .firearms=${this.firearms.entries} .context=${this.context}
+        @save-session=${(event: CustomEvent<Omit<ShootingSession, 'id' | 'updatedAt'> & { id?: string; revision?: string }>) => void this.keepSession(() => this.shooting.save(event.detail))}
+        @remove-session=${(event: CustomEvent<string>) => void this.keepSession(() => this.shooting.remove(event.detail))}
+        @close=${() => (this.shootingOpen = false)}></gl-shooting-log-dialog>
       <gl-shortcuts-dialog .open=${this.shortcutsOpen} .enabled=${this.settings.keyboardShortcuts} .context=${this.context}
         @shortcuts-change=${(event: CustomEvent<boolean>) => {
           this.settings = { ...this.settings, keyboardShortcuts: event.detail };
@@ -792,6 +806,19 @@ export class AppShell extends LitElement {
       return true;
     } catch (error) {
       this.openErrors = [error instanceof EntryConflict ? this.context.t('stock.conflict') : this.context.t('stock.saveFailed')];
+      return false;
+    }
+  }
+
+  /** Runs a change to the diary, reporting a failed write instead of losing it silently. */
+  private async keepSession(change: () => Promise<unknown>): Promise<boolean> {
+    const messages = [this.context.t('shooting.saveFailed'), this.context.t('shooting.conflict')];
+    try {
+      await change();
+      this.openErrors = this.openErrors.filter((message) => !messages.includes(message));
+      return true;
+    } catch (error) {
+      this.openErrors = [error instanceof EntryConflict ? this.context.t('shooting.conflict') : this.context.t('shooting.saveFailed')];
       return false;
     }
   }

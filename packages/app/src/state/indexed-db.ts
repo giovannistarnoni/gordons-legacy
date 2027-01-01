@@ -5,8 +5,8 @@
  */
 const DATABASE = 'gordons-legacy';
 const VERSION = 5;
-export type StoreName = 'library' | 'components' | 'data' | 'firearms' | 'inventory';
-const STORES: StoreName[] = ['library', 'components', 'data', 'firearms', 'inventory'];
+export type StoreName = 'library' | 'components' | 'data' | 'firearms' | 'inventory' | 'sessions';
+const STORES: StoreName[] = ['library', 'components', 'data', 'firearms', 'inventory', 'sessions'];
 
 /** A record store: list, put and remove records that carry an `id`. */
 export interface RecordStore<T extends { id: string }> {

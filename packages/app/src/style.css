@@ -2307,6 +2307,16 @@ dialog.components-dialog {
   overflow: auto;
 }
 
+/* The shooting diary (shooting-log-dialog.ts): wide, scrollable inside. */
+dialog.shooting-log-dialog {
+  width: min(62rem, calc(100vw - 2rem));
+  max-width: none;
+}
+
+dialog.shooting-session-dialog {
+  width: min(28rem, calc(100vw - 2rem));
+}
+
 /* The powder/projectile edit form (component-edit-dialog.ts): one field per line. */
 dialog.component-edit-dialog {
   width: min(28rem, calc(100vw - 2rem));

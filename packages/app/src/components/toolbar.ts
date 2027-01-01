@@ -43,6 +43,8 @@ export interface ToolbarActions {
   showStock: () => void;
   /** Opens the components browser: powders and projectiles, published and the user's own. */
   showComponents: () => void;
+  /** Opens the shooting diary: sessions fired at the range. */
+  showShooting: () => void;
   setUnits: (system: UnitSystem) => void;
   customizeUnits: () => void;
   toggleConverter: () => void;
@@ -98,6 +100,9 @@ export function toolbar(state: ToolbarState, actions: ToolbarActions, context: U
         </button>
         <button class="tool" @click=${actions.showComponents}>
           ${icon('projectile')}<span>${t('components.browser.title')}</span>
+        </button>
+        <button class="tool" @click=${actions.showShooting}>
+          ${icon('target')}<span>${t('shooting.title')}</span>
         </button>
       </div>
       <span class="spacer"></span>

@@ -43,7 +43,7 @@ from urllib.parse import unquote, urlparse
 
 ARCHIVE_DIR = os.environ.get("ARCHIVE_DIR", "/srv/balistica/archive")
 DOCUMENTS_DIR = os.environ.get("DOCUMENTS_DIR", "/srv/balistica/documents")
-STORES = ("library", "firearms", "components", "inventory")
+STORES = ("library", "firearms", "components", "inventory", "sessions")
 PORT = int(os.environ.get("PORT", "8787"))
 # A load or a record is a few kilobytes, photos included; 8 MiB is room to spare and a bound, so a
 # declared length is never read without limit into memory.
