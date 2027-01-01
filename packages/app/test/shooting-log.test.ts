@@ -46,6 +46,14 @@ describe('the shooting diary', () => {
     expect(sessionTotals(diary.entries)).toEqual({ sessions: 1, rounds: 20, loaded: 60 });
   });
 
+  it('saves a session without rounds fired', async () => {
+    const diary = await log();
+    const id = await diary.save({ date: '2027-01-01', loadTitle: '6,5 Creedmoor TTSX 120', firearm: 'Tikka T3X Ace Game', note: 'Loaded only' });
+    const stored = diary.entries.find((entry) => entry.id === id)!;
+    expect(stored.rounds).toBeUndefined();
+    expect(sessionTotals(diary.entries)).toEqual({ sessions: 1, rounds: 0, loaded: 0 });
+  });
+
   it('removes a session', async () => {
     const diary = await log();
     const id = await diary.save(session);

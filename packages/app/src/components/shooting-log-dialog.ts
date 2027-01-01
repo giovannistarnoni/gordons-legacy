@@ -97,7 +97,7 @@ export class ShootingLogDialog extends LitElement {
                 <td class="name">${session.loadTitle}</td>
                 <td>${session.firearm}</td>
                 <td>${session.loaded === undefined ? '' : session.loaded}</td>
-                <td>${session.rounds}</td>
+                <td>${session.rounds === undefined ? '' : session.rounds}</td>
                 <td>${measuredShotCount(session) === 0 ? '' : t('shooting.measurementsCount', { count: String(measuredShotCount(session)) })}</td>
                 <td>${session.note}</td>
                 <td class="actions">

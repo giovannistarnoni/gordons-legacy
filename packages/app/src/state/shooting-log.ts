@@ -21,8 +21,8 @@ export interface ShootingSession {
   loadTitle: string;
   /** The gun's name as recorded, or free text when the gun is not in the library. */
   firearm: string;
-  /** Rounds fired in the session. */
-  rounds: number;
+  /** Rounds fired in the session, when recorded. */
+  rounds?: number;
   /** Cartridges of this load prepared (loaded) for the session, when recorded. */
   loaded?: number;
   /** Chronograph measurements taken for this load in the session, in the load's own format. */
@@ -112,7 +112,7 @@ export function sortSessions(sessions: readonly ShootingSession[]): ShootingSess
 export function sessionTotals(sessions: readonly ShootingSession[]): { sessions: number; rounds: number; loaded: number } {
   return {
     sessions: sessions.length,
-    rounds: sessions.reduce((sum, session) => sum + session.rounds, 0),
+    rounds: sessions.reduce((sum, session) => sum + (session.rounds ?? 0), 0),
     loaded: sessions.reduce((sum, session) => sum + (session.loaded ?? 0), 0),
   };
 }
@@ -127,7 +127,9 @@ export function measuredShotCount(session: ShootingSession): number {
 function checked(entry: ShootingSession): ShootingSession[] {
   if (typeof entry !== 'object' || entry === null || typeof entry.id !== 'string' || entry.id === '') return [];
   if (!isIsoDate(entry.date) || typeof entry.loadTitle !== 'string' || entry.loadTitle === '') return [];
-  if (typeof entry.firearm !== 'string' || !Number.isFinite(entry.rounds) || entry.rounds < 0) return [];
+  if (typeof entry.firearm !== 'string') return [];
+  const rounds = typeof entry.rounds === 'number' && Number.isFinite(entry.rounds) && entry.rounds >= 0
+    ? { rounds: Math.floor(entry.rounds) } : {};
   const loadId = typeof entry.loadId === 'string' && entry.loadId !== '' ? { loadId: entry.loadId } : {};
   const loaded = typeof entry.loaded === 'number' && Number.isFinite(entry.loaded) && entry.loaded >= 0
     ? { loaded: Math.floor(entry.loaded) } : {};
@@ -136,7 +138,7 @@ function checked(entry: ShootingSession): ShootingSession[] {
   const revision = typeof entry.revision === 'string' ? { revision: entry.revision } : {};
   return [{
     id: entry.id, date: entry.date, ...loadId, loadTitle: entry.loadTitle,
-    firearm: entry.firearm, rounds: Math.floor(entry.rounds), ...loaded,
+    firearm: entry.firearm, ...rounds, ...loaded,
     ...(measurements === undefined ? {} : { measurements }),
     note: typeof entry.note === 'string' ? entry.note : '',
     updatedAt, ...revision,

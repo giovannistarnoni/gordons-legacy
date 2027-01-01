@@ -123,10 +123,12 @@ export class ShootingSessionDialog extends LitElement {
     const loadTitle = loadId === '' ? value('loadTitle') : (this.loads.find((entry) => entry.id === loadId)?.name ?? value('loadTitle'));
     const firearmId = value('firearmId');
     const firearm = firearmId === '' ? value('firearm') : (this.firearms.find((entry) => entry.id === firearmId)?.firearm.name ?? value('firearm'));
-    const rounds = parseNumber(value('rounds'));
+    const roundsText = value('rounds');
+    const rounds = roundsText === '' ? undefined : parseNumber(roundsText);
     const loadedText = value('loaded');
     const loaded = loadedText === '' ? undefined : parseNumber(loadedText);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || loadTitle === '' || firearm === '' || rounds === undefined || rounds < 0 || !Number.isInteger(rounds)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || loadTitle === '' || firearm === ''
+      || (rounds !== undefined && (rounds < 0 || !Number.isInteger(rounds)))
       || (loaded !== undefined && (loaded < 0 || !Number.isInteger(loaded)))) {
       this.invalid = 'session';
       return;
@@ -134,8 +136,9 @@ export class ShootingSessionDialog extends LitElement {
     const measurements = this.readMeasurements(loadTitle);
     if (this.invalid === 'measurements') return;
     const session: Omit<ShootingSession, 'id' | 'updatedAt'> & { id?: string; revision?: string } = {
-      date, loadTitle, firearm, rounds, note: value('note'),
+      date, loadTitle, firearm, note: value('note'),
       ...(loadId === '' ? {} : { loadId }),
+      ...(rounds === undefined ? {} : { rounds }),
       ...(loaded === undefined ? {} : { loaded }),
       ...(measurements === undefined ? {} : { measurements }),
       ...(this.draft ? { id: this.draft.id, revision: this.draft.revision } : {}),
@@ -155,10 +158,12 @@ export class ShootingSessionDialog extends LitElement {
     const chargeUnit = displayUnit('chargeMass', this.context.units);
     const velocityUnit = displayUnit('velocity', this.context.units);
     const pressureUnit = displayUnit('pressure', this.context.units);
-    const selectedFirearm = this.firearms.find((entry) => entry.firearm.name === draft?.firearm);
+    const sortedLoads = [...this.loads].sort((a, b) => a.name.localeCompare(b.name));
+    const sortedFirearms = [...this.firearms].sort((a, b) => a.firearm.name.localeCompare(b.firearm.name));
+    const selectedFirearm = sortedFirearms.find((entry) => entry.firearm.name === draft?.firearm);
     const needle = this.loadFilter.trim().toLowerCase();
     // The load already chosen stays listed, so filtering can never silently drop the selection.
-    const matchingLoads = needle === '' ? this.loads : this.loads.filter((entry) => entry.name.toLowerCase().includes(needle) || entry.id === draft?.loadId);
+    const matchingLoads = needle === '' ? sortedLoads : sortedLoads.filter((entry) => entry.name.toLowerCase().includes(needle) || entry.id === draft?.loadId);
     return html`
       <dialog class="shooting-session-dialog" aria-labelledby="shooting-session-heading" @close=${() => this.dispatchEvent(new Event('close'))}>
         <header class="new-load-heading">
@@ -182,14 +187,14 @@ export class ShootingSessionDialog extends LitElement {
           <label class="wide">${t('shooting.firearmFromLibrary')}
             <select name="firearmId">
               <option value="" ?selected=${selectedFirearm === undefined}>${t('shooting.firearmFreeText')}</option>
-              ${this.firearms.map((entry) => html`<option value=${entry.id} ?selected=${entry.id === selectedFirearm?.id}>${entry.firearm.name}${entry.firearm.cartridge ? ` · ${entry.firearm.cartridge}` : ''}</option>`)}
+              ${sortedFirearms.map((entry) => html`<option value=${entry.id} ?selected=${entry.id === selectedFirearm?.id}>${entry.firearm.name}${entry.firearm.cartridge ? ` · ${entry.firearm.cartridge}` : ''}</option>`)}
             </select></label>
           <label class="wide">${t('shooting.firearm')}
             <input name="firearm" type="text" .value=${selectedFirearm === undefined ? (draft?.firearm ?? '') : ''} /></label>
           <label>${t('shooting.loaded')}
             <input name="loaded" type="text" inputmode="numeric" .value=${draft?.loaded === undefined ? '' : String(draft.loaded)} /></label>
           <label>${t('shooting.rounds')}
-            <input name="rounds" type="text" inputmode="numeric" required .value=${draft === undefined ? '' : String(draft.rounds)} /></label>
+            <input name="rounds" type="text" inputmode="numeric" .value=${draft?.rounds === undefined ? '' : String(draft.rounds)} /></label>
           <label class="wide">${t('shooting.note')}
             <textarea name="note" rows="3" .value=${draft?.note ?? ''}></textarea></label>
           <fieldset>
