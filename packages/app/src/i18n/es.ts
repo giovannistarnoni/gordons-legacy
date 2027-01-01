@@ -152,6 +152,8 @@ export const es: Messages = {
   'stock.primerType.small-rifle-magnum': "Pequeño rifle magnum",
   'stock.powderMaker': "Fabricante de la pólvora",
   'stock.powderProduct': "Producto de la pólvora",
+  'stock.primerMaker': "Fabricante del fulminante",
+  'stock.primerProduct': "Producto del fulminante",
   'stock.lot': "Lote",
   'recommendation.open': "Sugerir pólvoras y fulminantes",
   'recommendation.title': "Sugerencias de pólvoras y fulminantes",

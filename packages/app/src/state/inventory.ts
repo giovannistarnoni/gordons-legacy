@@ -32,6 +32,8 @@ export interface StockItem {
   lowStock?: number;
   /** Primers only: the pocket size and strength the primer fits. Absent: not recorded. */
   primerType?: PrimerType;
+  /** Primers only: the primer model this stock is, by maker and product (state/primer-catalog.ts). Absent: matched by type only. */
+  primerModel?: { maker: string; product: string };
   /** Powders only: the powder model this stock is, by maker and product, so a recommendation can match it exactly. Absent: matched by name only. */
   powderModel?: { maker: string; product: string };
   /** The lot on the container, as printed. Absent: not recorded. */
@@ -198,7 +200,8 @@ export type StockKindFilter = 'all' | StockKind;
 export function filterStock(items: readonly StockItem[], text: string, kind: StockKindFilter): StockItem[] {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   return items.filter((item) => (kind === 'all' || item.kind === kind)
-    && words.every((word) => [item.name, item.lot ?? '', item.powderModel?.maker ?? '', item.powderModel?.product ?? '']
+    && words.every((word) => [item.name, item.lot ?? '', item.powderModel?.maker ?? '', item.powderModel?.product ?? '',
+      item.primerModel?.maker ?? '', item.primerModel?.product ?? '']
       .join(' ').toLowerCase().includes(word)));
 }
 
@@ -232,6 +235,12 @@ function checked(entry: StockItem): StockItem[] {
   // Details belong to one kind each: a primer type on a powder, or a powder model on a primer, is
   // dropped rather than carried, so a recommendation never reads a kind's detail as another's.
   const primerType = kind === 'primer' && PRIMER_TYPES.includes(entry.primerType as PrimerType) ? (entry.primerType as PrimerType) : undefined;
+  const primerModel =
+    kind === 'primer' && typeof entry.primerModel === 'object' && entry.primerModel !== null &&
+    typeof entry.primerModel.maker === 'string' && entry.primerModel.maker !== '' &&
+    typeof entry.primerModel.product === 'string' && entry.primerModel.product !== ''
+      ? { maker: entry.primerModel.maker, product: entry.primerModel.product }
+      : undefined;
   const powderModel =
     kind === 'powder' && typeof entry.powderModel === 'object' && entry.powderModel !== null &&
     typeof entry.powderModel.maker === 'string' && entry.powderModel.maker !== '' &&
@@ -245,6 +254,7 @@ function checked(entry: StockItem): StockItem[] {
     id: entry.id, kind, name: entry.name, quantity: Math.max(0, entry.quantity),
     ...(lowStock === undefined ? {} : { lowStock }),
     ...(primerType === undefined ? {} : { primerType }),
+    ...(primerModel === undefined ? {} : { primerModel }),
     ...(powderModel === undefined ? {} : { powderModel }),
     ...(lot === undefined ? {} : { lot }),
     updatedAt, ...revision,

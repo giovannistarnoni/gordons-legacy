@@ -3,6 +3,7 @@ import type { CaliberDefinition, Propellant, Projectile } from '@gordons-legacy/
 import { createLoad, type NewLoadValues } from './new-load.ts';
 import { powderFitFor } from './powder-fits.ts';
 import type { StockItem } from './inventory.ts';
+import { primerModelFor } from './primer-catalog.ts';
 import { primerTypeFor } from './primer-types.ts';
 
 /**
@@ -312,9 +313,15 @@ export function recommend(request: RecommendationRequest): Recommendation {
     maxChargeMass: candidate.maxChargeMass,
   }));
   const primerType = primerTypeFor(caliber.name);
+  // Right pocket first, then a model the catalogue knows (its type is certain, not typed by hand),
+  // then the larger quantity on the shelf.
   const primers = stock
     .filter((item) => item.kind === 'primer')
-    .map((item) => ({ item, matchesType: primerType !== undefined && item.primerType === primerType }))
-    .sort((a, b) => Number(b.matchesType) - Number(a.matchesType) || b.item.quantity - a.item.quantity);
+    .map((item) => ({
+      item,
+      matchesType: primerType !== undefined && item.primerType === primerType,
+      knownModel: item.primerModel !== undefined && primerModelFor(item.primerModel.maker, item.primerModel.product) !== undefined,
+    }))
+    .sort((a, b) => Number(b.matchesType) - Number(a.matchesType) || Number(b.knownModel) - Number(a.knownModel) || b.item.quantity - a.item.quantity);
   return { powders: ordered, primers, primerType, probeFill: PROBE_FILL };
 }

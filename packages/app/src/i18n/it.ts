@@ -152,6 +152,8 @@ export const it: Messages = {
   'stock.primerType.small-rifle-magnum': "Piccolo rifle magnum",
   'stock.powderMaker': "Costruttore della polvere",
   'stock.powderProduct': "Prodotto della polvere",
+  'stock.primerMaker': "Costruttore dell'innesco",
+  'stock.primerProduct': "Prodotto dell'innesco",
   'stock.lot': "Lotto",
   'recommendation.open': "Suggerisci polveri e inneschi",
   'recommendation.title': "Suggerimenti di polveri e inneschi",

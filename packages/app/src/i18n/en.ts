@@ -151,6 +151,8 @@ export const en = {
   'stock.primerType.small-rifle-magnum': "Small rifle magnum",
   'stock.powderMaker': "Powder maker",
   'stock.powderProduct': "Powder product",
+  'stock.primerMaker': "Primer maker",
+  'stock.primerProduct': "Primer product",
   'stock.lot': "Lot",
   'recommendation.open': "Suggest powders and primers",
   'recommendation.title': "Powder and primer suggestions",

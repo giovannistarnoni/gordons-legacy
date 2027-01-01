@@ -152,6 +152,8 @@ export const de: Messages = {
   'stock.primerType.small-rifle-magnum': "Klein Gewehr Magnum",
   'stock.powderMaker': "Pulverhersteller",
   'stock.powderProduct': "Pulverprodukt",
+  'stock.primerMaker': "Zündhütchenhersteller",
+  'stock.primerProduct': "Zündhütchenprodukt",
   'stock.lot': "Charge",
   'recommendation.open': "Pulver und Zündhütchen vorschlagen",
   'recommendation.title': "Pulver- und Zündhütchenvorschläge",

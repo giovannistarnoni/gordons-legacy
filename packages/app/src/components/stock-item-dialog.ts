@@ -1,12 +1,14 @@
 import { html, LitElement, nothing } from 'lit';
 import { PRIMER_TYPES, STOCK_KINDS, type PrimerType, type StockItem, type StockKind } from '../state/inventory.ts';
+import { PRIMER_MODELS, primerModelFor } from '../state/primer-catalog.ts';
 import { displayUnit, formatEditable, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
 
 /**
  * `<gl-stock-item-dialog>`: the guided addition (or full edit) of one warehouse item, in a single
  * form. The kind is chosen first and the fields follow it: a powder asks for maker and product
- * (suggested from the component catalogue) and a mass, a primer for its type, the rest for a count;
+ * (suggested from the component catalogue) and a mass, a primer for its maker and product (from the
+ * primer catalogue, which sets its type) or its type alone, the rest for a count;
  * the lot and the buy-again level are common. Submits `save-stock` with the whole item — no `id`
  * for a new one, the stored `id` and `revision` for an edit — and closes. The shell keeps the stock.
  */
@@ -66,7 +68,7 @@ export class StockItemDialog extends LitElement {
       this.invalid = true;
       return;
     }
-    const { primerType: _primerType, powderModel: _powderModel, lowStock: _lowStock, lot: _lot, updatedAt: _updatedAt, ...rest } = this.draft ?? { kind: this.kind, name: '', quantity: 0, updatedAt: '' };
+    const { primerType: _primerType, primerModel: _primerModel, powderModel: _powderModel, lowStock: _lowStock, lot: _lot, updatedAt: _updatedAt, ...rest } = this.draft ?? { kind: this.kind, name: '', quantity: 0, updatedAt: '' };
     const item: Omit<StockItem, 'id' | 'updatedAt'> & { id?: string } = {
       ...rest,
       kind: this.kind,
@@ -79,8 +81,15 @@ export class StockItemDialog extends LitElement {
       if (low !== undefined && low >= 0) item.lowStock = unit ? unit.toSi(low) : Math.round(low);
     }
     if (this.kind === 'primer') {
-      const type = value('primerType') as PrimerType | '';
-      if (type !== '') item.primerType = type;
+      // A catalogue model fixes the type; a free-typed primer keeps the type chosen by hand.
+      const model = primerModelFor(value('maker'), value('product'));
+      if (model) {
+        item.primerModel = { maker: model.maker, product: model.product };
+        item.primerType = model.type;
+      } else {
+        const type = value('primerType') as PrimerType | '';
+        if (type !== '') item.primerType = type;
+      }
     }
     if (this.kind === 'powder') {
       const maker = value('maker');
@@ -125,6 +134,10 @@ export class StockItemDialog extends LitElement {
             <label>${t('stock.powderProduct')}
               <input name="product" type="text" list="stock-item-powder-products" .value=${draft?.powderModel?.product ?? ''} /></label>` : nothing}
           ${this.kind === 'primer' ? html`
+            <label>${t('stock.primerMaker')}
+              <input name="maker" type="text" list="stock-item-primer-makers" .value=${draft?.primerModel?.maker ?? ''} /></label>
+            <label>${t('stock.primerProduct')}
+              <input name="product" type="text" list="stock-item-primer-products" .value=${draft?.primerModel?.product ?? ''} /></label>
             <label>${t('stock.primerType')}
               <select name="primerType">
                 <option value="" ?selected=${draft?.primerType === undefined}>${t('stock.primerTypeUnknown')}</option>
@@ -147,6 +160,8 @@ export class StockItemDialog extends LitElement {
         </form>
         <datalist id="stock-item-powder-makers">${makers.map((maker) => html`<option value=${maker}></option>`)}</datalist>
         <datalist id="stock-item-powder-products">${products.map((product) => html`<option value=${product}></option>`)}</datalist>
+        <datalist id="stock-item-primer-makers">${[...new Set(PRIMER_MODELS.map((model) => model.maker))].map((maker) => html`<option value=${maker}></option>`)}</datalist>
+        <datalist id="stock-item-primer-products">${[...new Set(PRIMER_MODELS.map((model) => model.product))].map((product) => html`<option value=${product}></option>`)}</datalist>
       </dialog>`;
   }
 }

@@ -152,6 +152,8 @@ export const fr: Messages = {
   'stock.primerType.small-rifle-magnum': "Petit rifle magnum",
   'stock.powderMaker': "Fabricant de la poudre",
   'stock.powderProduct': "Produit de la poudre",
+  'stock.primerMaker': "Fabricant d’amorce",
+  'stock.primerProduct': "Produit d’amorce",
   'stock.lot': "Lot",
   'recommendation.open': "Suggérer poudres et amorces",
   'recommendation.title': "Suggestions de poudres et d’amorces",

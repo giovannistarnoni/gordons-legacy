@@ -55,6 +55,18 @@ describe('the stock', () => {
     expect(filterStock(items, 'cci', 'powder')).toEqual([]);
   });
 
+  it('keeps a primer model on a primer, drops it on another kind, and searches it', async () => {
+    const stock = await inventory();
+    const primer = await stock.save({ kind: 'primer', name: 'CCI 200', quantity: 100, primerType: 'large-rifle', primerModel: { maker: 'CCI', product: '200' } });
+    const held = stock.entries.find((item) => item.id === primer)!;
+    expect(held.primerModel).toEqual({ maker: 'CCI', product: '200' });
+    expect(filterStock(stock.entries, 'cci 200', 'primer').map((item) => item.id)).toEqual([primer]);
+    // The checked reading drops a primer model on a powder, and keeps one on a primer.
+    expect(checkStockItem({ kind: 'powder', name: 'N140', quantity: 1, primerModel: { maker: 'CCI', product: '200' } })?.primerModel).toBeUndefined();
+    expect(checkStockItem({ kind: 'primer', name: 'CCI 400', quantity: 50, primerModel: { maker: 'CCI', product: '400' } }))
+      .toMatchObject({ primerModel: { maker: 'CCI', product: '400' } });
+  });
+
   it('totals the warehouse per kind, in kind order', () => {
     const items: StockItem[] = [
       { id: '1', kind: 'powder', name: 'S070-02', quantity: 0.5, updatedAt: '' },
