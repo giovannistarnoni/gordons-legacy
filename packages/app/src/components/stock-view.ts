@@ -109,6 +109,8 @@ export class StockView extends LitElement {
             </table></div>`}
         <datalist id="stock-powder-makers">${makers.map((maker) => html`<option value=${maker}></option>`)}</datalist>
         <datalist id="stock-powder-products">${products.map((product) => html`<option value=${product}></option>`)}</datalist>
+        <datalist id="stock-projectile-makers">${[...new Set(this.projectileModels.map((model) => model.maker))].map((maker) => html`<option value=${maker}></option>`)}</datalist>
+        <datalist id="stock-projectile-products">${[...new Set(this.projectileModels.map((model) => model.product))].map((product) => html`<option value=${product}></option>`)}</datalist>
         <gl-stock-item-dialog .open=${this.editing !== undefined} .draft=${this.editing} .powderModels=${this.powderModels} .projectileModels=${this.projectileModels} .context=${this.context}
           @close=${() => (this.editing = undefined)}></gl-stock-item-dialog>
       </section>
@@ -142,10 +144,10 @@ export class StockView extends LitElement {
     </tr>`;
   }
 
-  /** Kind-specific details on a second row: a primer's type, a powder's model, and any lot. */
+  /** Kind-specific details on a second row: a primer's type, a powder's or projectile's model, and any lot. */
   private renderDetail(item: StockItem) {
     const { t } = this.context;
-    if (item.kind !== 'primer' && item.kind !== 'powder') return nothing;
+    if (item.kind !== 'primer' && item.kind !== 'powder' && item.kind !== 'projectile') return nothing;
     return html`<tr class="stock-detail"><td colspan="5">
       ${item.kind === 'primer' ? html`<label>${t('stock.primerType')}
         <select aria-label=${t('stock.primerType')} @change=${(event: Event) => {
@@ -156,7 +158,13 @@ export class StockView extends LitElement {
         }}>
           <option value="" ?selected=${item.primerType === undefined}>${t('stock.primerTypeUnknown')}</option>
           ${PRIMER_TYPES.map((type) => html`<option value=${type} ?selected=${type === item.primerType}>${t(`stock.primerType.${type}`)}</option>`)}
-        </select></label>` : html`
+        </select></label>` : item.kind === 'projectile' ? html`
+        <label>${t('stock.projectileMaker')}
+          <input type="text" list="stock-projectile-makers" aria-label=${t('stock.projectileMaker')} .value=${live(item.projectileModel?.maker ?? '')}
+            @change=${(event: Event) => this.fire('save-stock', { ...item, projectileModel: { maker: (event.target as HTMLInputElement).value.trim(), product: item.projectileModel?.product ?? '' } })} /></label>
+        <label>${t('stock.projectileProduct')}
+          <input type="text" list="stock-projectile-products" aria-label=${t('stock.projectileProduct')} .value=${live(item.projectileModel?.product ?? '')}
+            @change=${(event: Event) => this.fire('save-stock', { ...item, projectileModel: { maker: item.projectileModel?.maker ?? '', product: (event.target as HTMLInputElement).value.trim() } })} /></label>` : html`
         <label>${t('stock.powderMaker')}
           <input type="text" list="stock-powder-makers" aria-label=${t('stock.powderMaker')} .value=${live(item.powderModel?.maker ?? '')}
             @change=${(event: Event) => this.fire('save-stock', { ...item, powderModel: { maker: (event.target as HTMLInputElement).value.trim(), product: item.powderModel?.product ?? '' } })} /></label>

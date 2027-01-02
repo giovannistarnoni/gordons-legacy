@@ -8,8 +8,9 @@ import type { UiContext } from './context.ts';
  * `<gl-stock-item-dialog>`: the guided addition (or full edit) of one warehouse item, in a single
  * form. The kind is chosen first and the fields follow it: a powder asks for maker and product
  * (suggested from the component catalogue) and a mass, a primer for its maker and product (from the
- * primer catalogue, which sets its type) or its type alone, a projectile is picked by searching the
- * component catalogue (the name taken from the entry, so a batch matches it), the rest for a count;
+ * primer catalogue, which sets its type) or its type alone, a projectile like a powder for maker and
+ * product (suggested from the component catalogue) and a count, picked from the catalogue by search so
+ * name, maker and product are taken from the entry together, the rest for a count;
  * the lot and the buy-again level are common. Submits `save-stock` with the whole item — no `id`
  * for a new one, the stored `id` and `revision` for an edit — and closes. The shell keeps the stock.
  */
@@ -18,6 +19,7 @@ export class StockItemDialog extends LitElement {
     open: { attribute: false }, draft: { attribute: false }, powderModels: { attribute: false },
     projectileModels: { attribute: false }, context: { attribute: false },
     kind: { state: true }, invalid: { state: true }, projectileSearch: { state: true }, nameText: { state: true },
+    projectileMaker: { state: true }, projectileProduct: { state: true },
   };
 
   declare open: boolean;
@@ -35,6 +37,9 @@ export class StockItemDialog extends LitElement {
   declare projectileSearch: string;
   /** The name field's text, so picking a catalogue projectile survives re-renders. */
   declare nameText: string;
+  /** The maker and product fields' text for a projectile, so picking a catalogue entry survives re-renders. */
+  declare projectileMaker: string;
+  declare projectileProduct: string;
 
   constructor() {
     super();
@@ -46,6 +51,8 @@ export class StockItemDialog extends LitElement {
     this.invalid = false;
     this.projectileSearch = '';
     this.nameText = '';
+    this.projectileMaker = '';
+    this.projectileProduct = '';
   }
 
   protected override createRenderRoot(): HTMLElement { return this; }
@@ -56,6 +63,8 @@ export class StockItemDialog extends LitElement {
       this.invalid = false;
       this.projectileSearch = '';
       this.nameText = this.draft.name;
+      this.projectileMaker = this.draft.projectileModel?.maker ?? '';
+      this.projectileProduct = this.draft.projectileModel?.product ?? '';
     }
   }
 
@@ -81,7 +90,7 @@ export class StockItemDialog extends LitElement {
       this.invalid = true;
       return;
     }
-    const { primerType: _primerType, primerModel: _primerModel, powderModel: _powderModel, lowStock: _lowStock, lot: _lot, updatedAt: _updatedAt, ...rest } = this.draft ?? { kind: this.kind, name: '', quantity: 0, updatedAt: '' };
+    const { primerType: _primerType, primerModel: _primerModel, powderModel: _powderModel, projectileModel: _projectileModel, lowStock: _lowStock, lot: _lot, updatedAt: _updatedAt, ...rest } = this.draft ?? { kind: this.kind, name: '', quantity: 0, updatedAt: '' };
     const item: Omit<StockItem, 'id' | 'updatedAt'> & { id?: string } = {
       ...rest,
       kind: this.kind,
@@ -109,6 +118,11 @@ export class StockItemDialog extends LitElement {
       const product = value('product');
       if (maker !== '' && product !== '') item.powderModel = { maker, product };
     }
+    if (this.kind === 'projectile') {
+      const maker = value('maker');
+      const product = value('product');
+      if (maker !== '' && product !== '') item.projectileModel = { maker, product };
+    }
     const lot = value('lot');
     if (lot !== '') item.lot = lot;
     this.dispatchEvent(new CustomEvent('save-stock', { detail: item, bubbles: true }));
@@ -116,9 +130,9 @@ export class StockItemDialog extends LitElement {
   };
 
   /**
-   * The projectile search: type words and pick a catalogue entry; the name field takes the entry's
-   * name exactly, so recording a batch of a load with that projectile takes this stock off the shelf
-   * (state/inventory.ts `batchUses`). Free typing in the name field still works.
+   * The projectile search: type words and pick a catalogue entry; name, maker and product take the
+   * entry's exactly, so recording a batch of a load with that projectile takes this stock off the
+   * shelf (state/inventory.ts `batchUses`). Free typing in the fields still works.
    */
   private projectileSearchField() {
     const { t } = this.context;
@@ -136,6 +150,8 @@ export class StockItemDialog extends LitElement {
         : html`<div class="stock-projectile-results">${results.map((model) => html`
             <button type="button" class="stock-projectile-result" @click=${() => {
               this.nameText = model.name;
+              this.projectileMaker = model.maker;
+              this.projectileProduct = model.product;
               this.projectileSearch = '';
             }}>
               <strong>${model.name}</strong><span>${model.maker}${model.product ? ` · ${model.product}` : ''}</span>
@@ -167,13 +183,21 @@ export class StockItemDialog extends LitElement {
               this.kind = (event.target as HTMLSelectElement).value as StockKind;
               this.projectileSearch = '';
               this.nameText = draft?.name ?? '';
+              this.projectileMaker = draft?.projectileModel?.maker ?? '';
+              this.projectileProduct = draft?.projectileModel?.product ?? '';
             }}>
               ${STOCK_KINDS.map((kind) => html`<option value=${kind} ?selected=${kind === this.kind}>${t(`stock.kind.${kind}`)}</option>`)}
             </select></label>
           <label>${t('field.name')}
             <input name="name" type="text" required .value=${this.nameText}
               @input=${(event: Event) => (this.nameText = (event.target as HTMLInputElement).value)} /></label>
-          ${this.kind === 'projectile' ? this.projectileSearchField() : nothing}
+          ${this.kind === 'projectile' ? html`${this.projectileSearchField()}
+            <label>${t('stock.projectileMaker')}
+              <input name="maker" type="text" list="stock-item-projectile-makers" .value=${this.projectileMaker}
+                @input=${(event: Event) => (this.projectileMaker = (event.target as HTMLInputElement).value)} /></label>
+            <label>${t('stock.projectileProduct')}
+              <input name="product" type="text" list="stock-item-projectile-products" .value=${this.projectileProduct}
+                @input=${(event: Event) => (this.projectileProduct = (event.target as HTMLInputElement).value)} /></label>` : nothing}
           ${this.kind === 'powder' ? html`
             <label>${t('stock.powderMaker')}
               <input name="maker" type="text" list="stock-item-powder-makers" .value=${draft?.powderModel?.maker ?? ''} /></label>
@@ -208,6 +232,8 @@ export class StockItemDialog extends LitElement {
         <datalist id="stock-item-powder-products">${products.map((product) => html`<option value=${product}></option>`)}</datalist>
         <datalist id="stock-item-primer-makers">${[...new Set(PRIMER_MODELS.map((model) => model.maker))].map((maker) => html`<option value=${maker}></option>`)}</datalist>
         <datalist id="stock-item-primer-products">${[...new Set(PRIMER_MODELS.map((model) => model.product))].map((product) => html`<option value=${product}></option>`)}</datalist>
+        <datalist id="stock-item-projectile-makers">${[...new Set(this.projectileModels.map((model) => model.maker))].map((maker) => html`<option value=${maker}></option>`)}</datalist>
+        <datalist id="stock-item-projectile-products">${[...new Set(this.projectileModels.map((model) => model.product))].map((product) => html`<option value=${product}></option>`)}</datalist>
       </dialog>`;
   }
 }

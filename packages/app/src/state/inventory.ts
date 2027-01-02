@@ -36,6 +36,8 @@ export interface StockItem {
   primerModel?: { maker: string; product: string };
   /** Powders only: the powder model this stock is, by maker and product, so a recommendation can match it exactly. Absent: matched by name only. */
   powderModel?: { maker: string; product: string };
+  /** Projectiles only: the projectile model this stock is, by maker and product, so a batch matches it even when its shelf name differs. Absent: matched by name only. */
+  projectileModel?: { maker: string; product: string };
   /** The lot on the container, as printed. Absent: not recorded. */
   lot?: string;
   /** When the entry was last saved, ISO 8601. */
@@ -201,7 +203,8 @@ export function filterStock(items: readonly StockItem[], text: string, kind: Sto
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   return items.filter((item) => (kind === 'all' || item.kind === kind)
     && words.every((word) => [item.name, item.lot ?? '', item.powderModel?.maker ?? '', item.powderModel?.product ?? '',
-      item.primerModel?.maker ?? '', item.primerModel?.product ?? '']
+      item.primerModel?.maker ?? '', item.primerModel?.product ?? '',
+      item.projectileModel?.maker ?? '', item.projectileModel?.product ?? '']
       .join(' ').toLowerCase().includes(word)));
 }
 
@@ -224,7 +227,10 @@ export function batchUses(load: Load, rounds: number, items: readonly StockItem[
   const powderItem = items.find((item) => item.kind === 'powder'
     && (key(item.name) === powder || (item.powderModel !== undefined && key(`${item.powderModel.maker} ${item.powderModel.product}`) === powder)));
   if (powderItem) uses.push({ id: powderItem.id, amount: rounds * load.charge.mass });
-  const projectileItem = items.find((item) => item.kind === 'projectile' && key(item.name) === projectile);
+  const projectileModel = key(`${load.projectile.maker} ${load.projectile.product}`);
+  const projectileItem = items.find((item) => item.kind === 'projectile'
+    && (key(item.name) === projectile
+      || (projectileModel !== '' && item.projectileModel !== undefined && key(`${item.projectileModel.maker} ${item.projectileModel.product}`) === projectileModel)));
   if (projectileItem) uses.push({ id: projectileItem.id, amount: rounds });
   return uses;
 }
@@ -250,6 +256,12 @@ function checked(entry: StockItem): StockItem[] {
     typeof entry.powderModel.product === 'string' && entry.powderModel.product !== ''
       ? { maker: entry.powderModel.maker, product: entry.powderModel.product }
       : undefined;
+  const projectileModel =
+    kind === 'projectile' && typeof entry.projectileModel === 'object' && entry.projectileModel !== null &&
+    typeof entry.projectileModel.maker === 'string' && entry.projectileModel.maker !== '' &&
+    typeof entry.projectileModel.product === 'string' && entry.projectileModel.product !== ''
+      ? { maker: entry.projectileModel.maker, product: entry.projectileModel.product }
+      : undefined;
   const lot = typeof entry.lot === 'string' && entry.lot !== '' ? entry.lot : undefined;
   const updatedAt = typeof entry.updatedAt === 'string' && entry.updatedAt !== '' ? entry.updatedAt : new Date(0).toISOString();
   const revision = typeof entry.revision === 'string' ? { revision: entry.revision } : {};
@@ -259,6 +271,7 @@ function checked(entry: StockItem): StockItem[] {
     ...(primerType === undefined ? {} : { primerType }),
     ...(primerModel === undefined ? {} : { primerModel }),
     ...(powderModel === undefined ? {} : { powderModel }),
+    ...(projectileModel === undefined ? {} : { projectileModel }),
     ...(lot === undefined ? {} : { lot }),
     updatedAt, ...revision,
   }];

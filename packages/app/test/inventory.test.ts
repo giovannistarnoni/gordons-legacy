@@ -41,6 +41,12 @@ describe('the stock', () => {
     expect(batchUses(load, 10, [powder])).toEqual([{ id: 'p1', amount: 10 * load.charge.mass }]);
   });
 
+  it('matches the projectile by maker and product when its shelf name differs', () => {
+    const bullet = { id: 'b1', kind: 'projectile' as const, name: 'Palle 308', quantity: 100,
+      projectileModel: { maker: load.projectile.maker, product: load.projectile.product }, updatedAt: '' };
+    expect(batchUses(load, 10, [bullet])).toEqual([{ id: 'b1', amount: 10 }]);
+  });
+
   it('never counts below zero', async () => {
     const stock = await inventory();
     const id = await stock.save({ kind: 'case', name: 'Lapua .308', quantity: 20 });
@@ -130,6 +136,11 @@ describe('kind-specific stock details', () => {
     expect(checkStockItem({ kind: 'primer', name: 'X', quantity: 1, powderModel: { maker: 'A', product: 'B' } })).not.toHaveProperty('powderModel');
     expect(checkStockItem({ kind: 'primer', name: 'X', quantity: 1, primerType: 'mystery' })).not.toHaveProperty('primerType');
     expect(checkStockItem({ kind: 'powder', name: 'X', quantity: 1, powderModel: { maker: '', product: 'B' } })).not.toHaveProperty('powderModel');
+    expect(checkStockItem({ kind: 'projectile', name: 'SMK 168', quantity: 100, projectileModel: { maker: 'Sierra', product: 'SMK 168' } }))
+      .toMatchObject({ projectileModel: { maker: 'Sierra', product: 'SMK 168' } });
+    expect(checkStockItem({ kind: 'powder', name: 'X', quantity: 1, projectileModel: { maker: 'Sierra', product: 'SMK 168' } })).not.toHaveProperty('projectileModel');
+    expect(checkStockItem({ kind: 'projectile', name: 'X', quantity: 1, projectileModel: { maker: 'Sierra', product: '' } })).not.toHaveProperty('projectileModel');
+    expect(filterStock([{ id: '1', kind: 'projectile', name: 'Palle', quantity: 100, projectileModel: { maker: 'Sierra', product: 'SMK 168' }, updatedAt: '' }], 'sierra smk', 'all').map((item) => item.id)).toEqual(['1']);
     expect(checkStockItem({ kind: 'case', name: 'X', quantity: 1, lot: '' })).not.toHaveProperty('lot');
   });
 });
