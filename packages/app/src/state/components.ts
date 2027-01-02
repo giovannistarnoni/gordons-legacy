@@ -319,11 +319,12 @@ export class ComponentLibrary {
 /** The kinds the components browser lists: powders and projectiles, or both. */
 export type ComponentBrowseKind = 'all' | 'propellant' | 'projectile';
 
-/** What a components-browser search matches: maker, product, lot, name, nominal caliber and author. */
+/** What a components-browser search matches: maker, product, lot, name, nominal caliber, author and the description. */
 function searchableText(entry: ComponentEntry): string {
-  if (entry.kind === 'propellant') return `${entry.value.maker} ${entry.value.product} ${entry.value.lot} ${entry.source.author}`;
-  if (entry.kind === 'projectile') return `${entry.value.name} ${entry.value.maker} ${entry.value.product} ${entry.value.lot} ${entry.value.nominalCaliber ?? ''} ${entry.source.author}`;
-  return `${entry.value.name} ${entry.value.alternativeNames} ${entry.source.author}`;
+  const description = entry.value.info?.description ?? '';
+  if (entry.kind === 'propellant') return `${entry.value.maker} ${entry.value.product} ${entry.value.lot} ${entry.source.author} ${description}`;
+  if (entry.kind === 'projectile') return `${entry.value.name} ${entry.value.maker} ${entry.value.product} ${entry.value.lot} ${entry.value.nominalCaliber ?? ''} ${entry.source.author} ${description}`;
+  return `${entry.value.name} ${entry.value.alternativeNames} ${entry.source.author} ${description}`;
 }
 
 /** Entries of the kind chosen, every word of `filter` in their searchable text. Calibers never show. */

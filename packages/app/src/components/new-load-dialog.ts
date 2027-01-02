@@ -220,7 +220,7 @@ export class NewLoadDialog extends LitElement {
     const similarReference = this.step === 'propellant' && this.similarReference !== undefined
       ? this.choices.find((entry) => entry.id === this.similarReference && entry.kind === 'propellant') : undefined;
     const similarActive = similarReference?.kind === 'propellant' && this.similarOnly;
-    const rows: Array<{ id: string; name: string; detail: string; origin: string; choose: () => void }> = [];
+    const rows: Array<{ id: string; name: string; detail: string; origin: string; extra?: string | undefined; choose: () => void }> = [];
     if (this.step === 'clone') {
       for (const source of this.sources) rows.push({ id: source.id, name: source.name,
         detail: [source.load.barrel.name, source.load.cartridge.name, source.load.projectile.name,
@@ -259,10 +259,10 @@ export class NewLoadDialog extends LitElement {
             : entry.kind === 'propellant' && similarActive
               ? `Brp ${this.context.number(powderFactors(entry.value).combined, 3)} · ${entry.source.author}`
               : entry.source.author,
-        origin: t(originLabel(entry.source)), choose: () => this.choose(entry),
+        origin: t(originLabel(entry.source)), extra: entry.value.info?.description, choose: () => this.choose(entry),
       });
     }
-    let found = rows.filter((row) => matches(`${row.name} ${row.detail} ${row.origin}`));
+    let found = rows.filter((row) => matches(`${row.name} ${row.detail} ${row.origin} ${row.extra ?? ''}`));
     // The powder list is always in burn-completeness order at the maximum dose (in-pressure first); powders that
     // cannot be simulated stay last. With the parametric search on, only powders near the reference in Brp are
     // shown, in Brp order instead.

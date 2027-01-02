@@ -54,6 +54,20 @@ test('filterComponents keeps powders and projectiles only, by kind and every sea
   expect(filterComponents(entries, 'no-such-component-xyz', 'all')).toHaveLength(0);
 });
 
+test('filterComponents also matches words that only appear in the description', () => {
+  const projectile = communityComponents().find((entry) => entry.kind === 'projectile')!;
+  const described: ComponentEntry = {
+    ...projectile,
+    id: 'described-projectile',
+    value: {
+      ...projectile.value,
+      info: { description: 'Windcut 0.338 275gr Long Range Alu-Tip, declared data', origin: '', createdBy: '', createdOn: '', modifiedBy: '', modifiedOn: '' },
+    },
+  };
+  expect(filterComponents([described], 'Windcut 275gr', 'projectile').map((entry) => entry.id)).toEqual(['described-projectile']);
+  expect(filterComponents([described], 'Windcut', 'propellant')).toHaveLength(0);
+});
+
 test('a file of another kind is refused with a message', async () => {
   const library = new ComponentLibrary(memoryStore<ComponentEntry>(), []);
   expect(await library.importFile('load.grtload', '<x/>')).toHaveLength(1);

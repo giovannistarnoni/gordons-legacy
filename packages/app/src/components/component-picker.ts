@@ -102,7 +102,7 @@ export class ComponentPicker extends LitElement {
     const own = powderFactors(this.load.propellant).combined;
     const textFiltered = this.entries
       .filter((entry): entry is PowderEntry => entry.kind === 'propellant')
-      .filter((entry) => matches(this.filter, `${entry.value.maker} ${entry.value.product} ${entry.value.lot} ${entry.source.author}`));
+      .filter((entry) => matches(this.filter, `${entry.value.maker} ${entry.value.product} ${entry.value.lot} ${entry.source.author} ${entry.value.info?.description ?? ''}`));
     const rows = this.similarOnly
       ? powdersNearBrp(textFiltered.map((entry) => entry.value), this.load.propellant, this.tolerance)
           .map(({ propellant, factors }) => ({ entry: textFiltered.find((entry) => entry.value === propellant)!, factors }))
@@ -174,7 +174,7 @@ export class ComponentPicker extends LitElement {
     const rows = this.entries
       .filter((entry): entry is ProjectileEntry => entry.kind === 'projectile')
       .filter(({ value }) => !this.sameDiameter || Math.abs(value.diameter - diameter) <= SAME_DIAMETER)
-      .filter((entry) => matches(this.filter, `${entry.value.name} ${entry.value.maker} ${entry.value.product} ${entry.source.author}`))
+      .filter((entry) => matches(this.filter, `${entry.value.name} ${entry.value.maker} ${entry.value.product} ${entry.source.author} ${entry.value.info?.description ?? ''}`))
       .sort((a, b) => a.value.diameter - b.value.diameter || a.value.mass - b.value.mass);
     const lengthUnit = displayUnit('length', this.context.units);
     return html`
@@ -226,7 +226,7 @@ export class ComponentPicker extends LitElement {
     const rows = this.entries
       .filter((entry): entry is CaliberEntry => entry.kind === 'caliber')
       .filter(({ value }) => !this.sameDiameter || (value.rifling !== undefined && Math.abs(value.rifling.grooveDiameter - groove) <= SAME_DIAMETER))
-      .filter((entry) => matches(this.filter, `${entry.value.name} ${entry.value.alternativeNames} ${entry.value.standard} ${entry.source.author}`))
+      .filter((entry) => matches(this.filter, `${entry.value.name} ${entry.value.alternativeNames} ${entry.value.standard} ${entry.source.author} ${entry.value.info?.description ?? ''}`))
       .sort((a, b) => a.value.name.localeCompare(b.value.name, undefined, { numeric: true }));
     const lengthUnit = displayUnit('length', this.context.units);
     /** A length in the user's unit, without the symbol (the column header has it); empty when not given. */
