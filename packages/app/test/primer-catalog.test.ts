@@ -6,6 +6,8 @@ describe('primer catalogue', () => {
     expect(primerModelFor('CCI', '200')).toEqual({ maker: 'CCI', product: '200', type: 'large-rifle' });
     expect(primerModelFor(' cci ', '250')).toEqual({ maker: 'CCI', product: '250', type: 'large-rifle-magnum' });
     expect(primerModelFor('Winchester', 'WLRM')?.type).toBe('large-rifle-magnum');
+    expect(primerModelFor('CCI', 'BR-2')).toEqual({ maker: 'CCI', product: 'BR-2', type: 'small-rifle-magnum' });
+    expect(primerModelFor('cci', 'br-4')?.type).toBe('large-rifle-magnum');
   });
 
   it('is honestly unknown for a model it does not list', () => {
