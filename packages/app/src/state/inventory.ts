@@ -223,8 +223,9 @@ function key(text: string): string {
 
 /**
  * What a batch of `rounds` of a load uses, as far as the shelf's names tell: the powder named like the
- * load's (rounds × charge) and the projectile named like the load's (one a round). A load says nothing
- * of its primer or case, so those are left to the person recording the batch.
+ * load's (rounds × charge), the projectile named like the load's (one a round) and, when the load
+ * records one, its primer (one a round). A load says nothing of its case, so cases are left to the
+ * person recording the batch.
  */
 export function batchUses(load: Load, rounds: number, items: readonly StockItem[]): Use[] {
   const powder = key(`${load.propellant.maker} ${load.propellant.product}`);
@@ -240,6 +241,13 @@ export function batchUses(load: Load, rounds: number, items: readonly StockItem[
     && (key(item.name) === projectile
       || (projectileModel !== '' && item.projectileModel !== undefined && key(`${item.projectileModel.maker} ${item.projectileModel.product}`) === projectileModel)));
   if (projectileItem) uses.push({ id: projectileItem.id, amount: rounds });
+  if (load.primer) {
+    const primer = key(`${load.primer.maker} ${load.primer.product}`);
+    const primerItem = items.find((item) => item.kind === 'primer'
+      && (key(item.name) === primer
+        || (item.primerModel !== undefined && key(`${item.primerModel.maker} ${item.primerModel.product}`) === primer)));
+    if (primerItem) uses.push({ id: primerItem.id, amount: rounds });
+  }
   return uses;
 }
 

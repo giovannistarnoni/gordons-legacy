@@ -5,8 +5,8 @@ import { displayUnit, formatNumber, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
 
 /**
- * Records a batch of a load (issues #10, #21): how many rounds, and what came off the shelf. The powder
- * and projectile named like the load's are ticked with what the batch used; primers and cases, which a
+ * Records a batch of a load (issues #10, #21): how many rounds, and what came off the shelf. The powder,
+ * projectile and primer named like the load's are ticked with what the batch used; cases, which a
  * load does not name, are ticked by hand at one a round. The items are listed in category order
  * (powder, primer, projectile, case), by name within a kind. Fires `use-stock` with the uses and the round
  * count, and `close`; the shell sets `busy` while it writes, and closes the dialog only once the write

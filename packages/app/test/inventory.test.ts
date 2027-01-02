@@ -47,6 +47,17 @@ describe('the stock', () => {
     expect(batchUses(load, 10, [bullet])).toEqual([{ id: 'b1', amount: 10 }]);
   });
 
+  it('takes the load\'s primer off the shelf, one a round, by name or by model', () => {
+    const withPrimer = { ...load, primer: { maker: 'CCI', product: 'BR-2', type: 'large-rifle' as const } };
+    const byName = { id: 'n1', kind: 'primer' as const, name: 'cci br2', quantity: 100, updatedAt: '' };
+    expect(batchUses(withPrimer, 10, [byName])).toEqual([{ id: 'n1', amount: 10 }]);
+    const byModel = { id: 'm1', kind: 'primer' as const, name: 'Inneschi benchrest', quantity: 100,
+      primerModel: { maker: 'CCI', product: 'BR-2' }, updatedAt: '' };
+    expect(batchUses(withPrimer, 10, [byModel])).toEqual([{ id: 'm1', amount: 10 }]);
+    const other = { id: 'o1', kind: 'primer' as const, name: 'CCI 200', quantity: 100, updatedAt: '' };
+    expect(batchUses(withPrimer, 10, [other])).toEqual([]);
+  });
+
   it('never counts below zero', async () => {
     const stock = await inventory();
     const id = await stock.save({ kind: 'case', name: 'Lapua .308', quantity: 20 });
