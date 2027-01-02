@@ -20,6 +20,7 @@ export class StockView extends LitElement {
     items: { attribute: false },
     context: { attribute: false },
     powderModels: { attribute: false },
+    projectileModels: { attribute: false },
     filter: { state: true },
     kindFilter: { state: true },
     addKind: { state: true },
@@ -30,6 +31,8 @@ export class StockView extends LitElement {
   declare context: UiContext;
   /** Powder models of the component catalogue, offered as suggestions for a powder's maker and product. */
   declare powderModels: readonly { maker: string; product: string }[];
+  /** Projectiles of the component catalogue, searched when a projectile is stocked. */
+  declare projectileModels: readonly { name: string; maker: string; product: string }[];
   /** Words every shown item must contain, in its name, lot, or powder model. */
   declare filter: string;
   /** The kind shown, or every kind. */
@@ -43,6 +46,7 @@ export class StockView extends LitElement {
     super();
     this.items = [];
     this.powderModels = [];
+    this.projectileModels = [];
     this.filter = '';
     this.kindFilter = 'all';
     this.addKind = 'powder';
@@ -105,7 +109,7 @@ export class StockView extends LitElement {
             </table></div>`}
         <datalist id="stock-powder-makers">${makers.map((maker) => html`<option value=${maker}></option>`)}</datalist>
         <datalist id="stock-powder-products">${products.map((product) => html`<option value=${product}></option>`)}</datalist>
-        <gl-stock-item-dialog .open=${this.editing !== undefined} .draft=${this.editing} .powderModels=${this.powderModels} .context=${this.context}
+        <gl-stock-item-dialog .open=${this.editing !== undefined} .draft=${this.editing} .powderModels=${this.powderModels} .projectileModels=${this.projectileModels} .context=${this.context}
           @close=${() => (this.editing = undefined)}></gl-stock-item-dialog>
       </section>
     `;

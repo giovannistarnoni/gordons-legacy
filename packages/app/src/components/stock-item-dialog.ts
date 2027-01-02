@@ -8,33 +8,44 @@ import type { UiContext } from './context.ts';
  * `<gl-stock-item-dialog>`: the guided addition (or full edit) of one warehouse item, in a single
  * form. The kind is chosen first and the fields follow it: a powder asks for maker and product
  * (suggested from the component catalogue) and a mass, a primer for its maker and product (from the
- * primer catalogue, which sets its type) or its type alone, the rest for a count;
+ * primer catalogue, which sets its type) or its type alone, a projectile is picked by searching the
+ * component catalogue (the name taken from the entry, so a batch matches it), the rest for a count;
  * the lot and the buy-again level are common. Submits `save-stock` with the whole item — no `id`
  * for a new one, the stored `id` and `revision` for an edit — and closes. The shell keeps the stock.
  */
 export class StockItemDialog extends LitElement {
   static override properties = {
-    open: { attribute: false }, draft: { attribute: false }, powderModels: { attribute: false }, context: { attribute: false },
-    kind: { state: true }, invalid: { state: true },
+    open: { attribute: false }, draft: { attribute: false }, powderModels: { attribute: false },
+    projectileModels: { attribute: false }, context: { attribute: false },
+    kind: { state: true }, invalid: { state: true }, projectileSearch: { state: true }, nameText: { state: true },
   };
 
   declare open: boolean;
   /** The item being added (no `id`) or edited (stored `id` and `revision` carried). */
   declare draft: (StockItem | Omit<StockItem, 'id'>) | undefined;
   declare powderModels: readonly { maker: string; product: string }[];
+  /** Projectiles of the component catalogue, searched when a projectile is stocked. */
+  declare projectileModels: readonly { name: string; maker: string; product: string }[];
   declare context: UiContext;
   /** The kind the form shows; follows the draft when it opens, then the user's choice. */
   declare kind: StockKind;
   /** The name or a quantity was missing or not a number: the form stays open and says so. */
   declare invalid: boolean;
+  /** Words filtering the projectile search, as typed. */
+  declare projectileSearch: string;
+  /** The name field's text, so picking a catalogue projectile survives re-renders. */
+  declare nameText: string;
 
   constructor() {
     super();
     this.open = false;
     this.draft = undefined;
     this.powderModels = [];
+    this.projectileModels = [];
     this.kind = 'powder';
     this.invalid = false;
+    this.projectileSearch = '';
+    this.nameText = '';
   }
 
   protected override createRenderRoot(): HTMLElement { return this; }
@@ -43,6 +54,8 @@ export class StockItemDialog extends LitElement {
     if (changed.has('open') && this.open && this.draft) {
       this.kind = this.draft.kind;
       this.invalid = false;
+      this.projectileSearch = '';
+      this.nameText = this.draft.name;
     }
   }
 
@@ -102,6 +115,33 @@ export class StockItemDialog extends LitElement {
     this.close();
   };
 
+  /**
+   * The projectile search: type words and pick a catalogue entry; the name field takes the entry's
+   * name exactly, so recording a batch of a load with that projectile takes this stock off the shelf
+   * (state/inventory.ts `batchUses`). Free typing in the name field still works.
+   */
+  private projectileSearchField() {
+    const { t } = this.context;
+    const words = this.projectileSearch.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+    const results = words.length === 0 ? [] : this.projectileModels
+      .filter((model) => words.every((word) => `${model.name} ${model.maker} ${model.product}`.toLocaleLowerCase().includes(word)))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+      .slice(0, 10);
+    return html`
+      <label>${t('stock.projectileSearch')}
+        <input type="search" aria-label=${t('stock.projectileSearch')} placeholder=${t('stock.projectileSearch')}
+          .value=${this.projectileSearch} @input=${(event: Event) => (this.projectileSearch = (event.target as HTMLInputElement).value)} /></label>
+      ${words.length === 0 ? html`<p class="note">${t('stock.projectileSearchHelp')}</p>` : results.length === 0
+        ? html`<p class="empty-message">${t('stock.projectileNoMatch')}</p>`
+        : html`<div class="stock-projectile-results">${results.map((model) => html`
+            <button type="button" class="stock-projectile-result" @click=${() => {
+              this.nameText = model.name;
+              this.projectileSearch = '';
+            }}>
+              <strong>${model.name}</strong><span>${model.maker}${model.product ? ` · ${model.product}` : ''}</span>
+            </button>`)}</div>`}`;
+  }
+
   private amountValue(field: 'quantity' | 'lowStock'): string {
     const value = this.draft?.[field];
     if (value === undefined) return '';
@@ -123,11 +163,17 @@ export class StockItemDialog extends LitElement {
         </header>
         <form @submit=${this.save}>
           <label>${t('stock.kind')}
-            <select name="kind" @change=${(event: Event) => (this.kind = (event.target as HTMLSelectElement).value as StockKind)}>
+            <select name="kind" @change=${(event: Event) => {
+              this.kind = (event.target as HTMLSelectElement).value as StockKind;
+              this.projectileSearch = '';
+              this.nameText = draft?.name ?? '';
+            }}>
               ${STOCK_KINDS.map((kind) => html`<option value=${kind} ?selected=${kind === this.kind}>${t(`stock.kind.${kind}`)}</option>`)}
             </select></label>
           <label>${t('field.name')}
-            <input name="name" type="text" required .value=${draft?.name ?? ''} /></label>
+            <input name="name" type="text" required .value=${this.nameText}
+              @input=${(event: Event) => (this.nameText = (event.target as HTMLInputElement).value)} /></label>
+          ${this.kind === 'projectile' ? this.projectileSearchField() : nothing}
           ${this.kind === 'powder' ? html`
             <label>${t('stock.powderMaker')}
               <input name="maker" type="text" list="stock-item-powder-makers" .value=${draft?.powderModel?.maker ?? ''} /></label>

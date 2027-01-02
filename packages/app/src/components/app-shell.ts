@@ -382,7 +382,7 @@ export class AppShell extends LitElement {
       ></gl-archive-dialog>
       <gl-settings-dialog .open=${this.settingsOpen} .context=${this.context}
         @close=${() => (this.settingsOpen = false)}></gl-settings-dialog>
-      <gl-stock-dialog .open=${this.stockOpen} .items=${this.inventory.entries} .powderModels=${this.powderModels()} .context=${this.context}
+      <gl-stock-dialog .open=${this.stockOpen} .items=${this.inventory.entries} .powderModels=${this.powderModels()} .projectileModels=${this.projectileModels()} .context=${this.context}
         @save-stock=${(event: CustomEvent<StockItem>) => void this.keepStock(() => this.inventory.save(event.detail))}
         @remove-stock=${(event: CustomEvent<string>) => void this.keepStock(() => this.inventory.remove(event.detail))}
         @close=${() => (this.stockOpen = false)}></gl-stock-dialog>
@@ -430,6 +430,17 @@ export class AppShell extends LitElement {
     });
   }
 
+  /** The component catalogue's projectiles, for the warehouse's projectile search. */
+  private projectileModels(): { name: string; maker: string; product: string }[] {
+    const seen = new Set<string>();
+    return this.components.entries.flatMap((entry) => {
+      if (entry.kind !== 'projectile') return [];
+      if (seen.has(entry.value.name)) return [];
+      seen.add(entry.value.name);
+      return [{ name: entry.value.name, maker: entry.value.maker, product: entry.value.product }];
+    });
+  }
+
   /** The main area's content for the current view. */
   private renderView() {
     const { t } = this.context;
@@ -441,6 +452,7 @@ export class AppShell extends LitElement {
         .firearms=${this.firearms.entries}
         .stock=${this.inventory.entries}
         .powderModels=${this.powderModels()}
+        .projectileModels=${this.projectileModels()}
         .context=${this.context}
         @save-stock=${(event: CustomEvent<StockItem>) => void this.keepStock(() => this.inventory.save(event.detail))}
         @remove-stock=${(event: CustomEvent<string>) => void this.keepStock(() => this.inventory.remove(event.detail))}

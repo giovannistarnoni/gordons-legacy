@@ -11,12 +11,14 @@ import './stock-view.ts';
  */
 export class StockDialog extends LitElement {
   static override properties = {
-    open: { attribute: false }, items: { attribute: false }, powderModels: { attribute: false }, context: { attribute: false },
+    open: { attribute: false }, items: { attribute: false }, powderModels: { attribute: false },
+    projectileModels: { attribute: false }, context: { attribute: false },
   };
 
   declare open: boolean;
   declare items: StockItem[];
   declare powderModels: readonly { maker: string; product: string }[];
+  declare projectileModels: readonly { name: string; maker: string; product: string }[];
   declare context: UiContext;
 
   constructor() {
@@ -24,6 +26,7 @@ export class StockDialog extends LitElement {
     this.open = false;
     this.items = [];
     this.powderModels = [];
+    this.projectileModels = [];
   }
 
   protected override createRenderRoot(): HTMLElement { return this; }
@@ -48,7 +51,7 @@ export class StockDialog extends LitElement {
           <button aria-label=${t('choice.cancel')} @click=${this.close}>×</button>
         </header>
         <div class="stock-dialog-body">
-          <gl-stock-view .items=${this.items} .powderModels=${this.powderModels} .context=${this.context}></gl-stock-view>
+          <gl-stock-view .items=${this.items} .powderModels=${this.powderModels} .projectileModels=${this.projectileModels} .context=${this.context}></gl-stock-view>
         </div>
       </dialog>`;
   }
