@@ -1,14 +1,15 @@
 import { html, LitElement, nothing } from 'lit';
 import { headerRow } from '../dom.ts';
 import { icon } from '../icons/icons.ts';
-import { listArchiveDocuments, removeArchiveDocument, type ArchiveDocument } from '../state/archive-documents.ts';
+import { archiveFileName, listArchiveDocuments, removeArchiveDocument, renameArchiveDocument, type ArchiveDocument } from '../state/archive-documents.ts';
 import type { UiContext } from './context.ts';
 
 /**
  * The archive folder on the server (`archive-documents.ts`): every load the app has saved, kept there
  * as a JSON file. Opening one reads it and fires `open-document` with its name, and the shell puts it
- * in a tab; saving a load writes it here again (app-shell). The list is read anew every time the
- * dialog opens, so it shows what the folder holds now.
+ * in a tab; saving a load writes it here again (app-shell). A file can be renamed in place (the
+ * server moves it, content untouched) and removed. The list is read anew every time the dialog
+ * opens, so it shows what the folder holds now.
  */
 export class ArchiveDialog extends LitElement {
   static override properties = {
@@ -16,6 +17,8 @@ export class ArchiveDialog extends LitElement {
     context: { attribute: false },
     documents: { state: true },
     error: { state: true },
+    editingName: { state: true },
+    renameDraft: { state: true },
   };
 
   /** Hides the dialog when false. */
@@ -24,24 +27,35 @@ export class ArchiveDialog extends LitElement {
   /** The files of the archive, or undefined while they are read (or after a refusal). */
   declare documents: ArchiveDocument[] | undefined;
   declare error: string;
+  /** The file being renamed, or undefined when no rename is in progress. */
+  declare editingName: string | undefined;
+  /** The new name being typed, without `.json` (added back by `archiveFileName`). */
+  declare renameDraft: string;
 
   constructor() {
     super();
     this.documents = undefined;
     this.error = '';
+    this.editingName = undefined;
+    this.renameDraft = '';
   }
 
   protected override createRenderRoot(): HTMLElement {
     return this;
   }
 
-  protected override updated(): void {
+  protected override updated(changed: Map<string, unknown>): void {
     const dialog = this.querySelector('dialog');
     if (this.open && !dialog?.open) {
       dialog?.showModal();
       void this.reload();
     }
     if (!this.open && dialog?.open) dialog.close();
+    if (this.editingName && changed.has('editingName')) {
+      const input = this.querySelector<HTMLInputElement>('.rename-input');
+      input?.focus();
+      input?.select();
+    }
   }
 
   protected override render() {
@@ -63,20 +77,58 @@ export class ArchiveDialog extends LitElement {
                 <tbody>
                   ${this.documents.map((document) => html`<tr>
                     <td>
-                      <button class="link" title=${t('archive.open', { name: document.name })} @click=${() => this.openDocument(document.name)}>
-                        ${document.name}
-                      </button>
+                      ${this.editingName === document.name
+                        ? html`<input
+                            class="rename-input"
+                            type="text"
+                            value=${this.renameDraft}
+                            title=${t('archive.renameHelp')}
+                            aria-label=${t('archive.rename', { name: document.name })}
+                            @input=${(event: Event) => { this.renameDraft = (event.target as HTMLInputElement).value; }}
+                            @keydown=${(event: KeyboardEvent) => {
+                              if (event.key === 'Enter') { event.preventDefault(); void this.confirmRename(); }
+                              if (event.key === 'Escape') this.cancelRename();
+                            }}
+                          />`
+                        : html`<button class="link" title=${t('archive.open', { name: document.name })} @click=${() => this.openDocument(document.name)}>
+                            ${document.name}
+                          </button>`}
                     </td>
                     <td class="number">${new Date(document.modified).toLocaleString()}</td>
                     <td>
-                      <button
-                        class="remove"
-                        aria-label=${t('archive.remove', { name: document.name })}
-                        title=${t('archive.remove', { name: document.name })}
-                        @click=${() => void this.removeDocument(document.name)}
-                      >
-                        ${icon('close')}
-                      </button>
+                      ${this.editingName === document.name
+                        ? html`<button
+                            class="rename-confirm"
+                            aria-label=${t('archive.rename', { name: document.name })}
+                            title=${t('archive.rename', { name: document.name })}
+                            @click=${() => void this.confirmRename()}
+                          >
+                            ${icon('save')}
+                          </button>
+                          <button
+                            class="remove"
+                            aria-label=${t('archive.close')}
+                            title=${t('archive.close')}
+                            @click=${() => this.cancelRename()}
+                          >
+                            ${icon('close')}
+                          </button>`
+                        : html`<button
+                            class="rename"
+                            aria-label=${t('archive.rename', { name: document.name })}
+                            title=${t('archive.rename', { name: document.name })}
+                            @click=${() => this.startRename(document.name)}
+                          >
+                            ${icon('edit')}
+                          </button>
+                          <button
+                            class="remove"
+                            aria-label=${t('archive.remove', { name: document.name })}
+                            title=${t('archive.remove', { name: document.name })}
+                            @click=${() => void this.removeDocument(document.name)}
+                          >
+                            ${icon('close')}
+                          </button>`}
                     </td>
                   </tr>`)}
                 </tbody>
@@ -89,8 +141,39 @@ export class ArchiveDialog extends LitElement {
     `;
   }
 
+  private startRename(name: string): void {
+    this.error = '';
+    this.editingName = name;
+    this.renameDraft = name.replace(/\.json$/i, '');
+  }
+
+  private cancelRename(): void {
+    this.editingName = undefined;
+    this.renameDraft = '';
+  }
+
+  private async confirmRename(): Promise<void> {
+    if (!this.editingName) return;
+    const draft = this.renameDraft.trim();
+    if (!draft) return;
+    const target = archiveFileName(draft);
+    if (target === this.editingName) {
+      this.cancelRename();
+      return;
+    }
+    try {
+      await renameArchiveDocument(this.editingName, target);
+      this.cancelRename();
+      await this.reload();
+    } catch {
+      this.error = this.context.t('archive.renameFailed');
+    }
+  }
+
   private async reload(): Promise<void> {
     this.error = '';
+    this.editingName = undefined;
+    this.renameDraft = '';
     this.documents = undefined;
     try {
       this.documents = await listArchiveDocuments();

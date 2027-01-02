@@ -65,6 +65,18 @@ export async function saveArchiveDocument(name: string, text: string, fetchImpl:
   if (!response.ok) throw new Error(`The archive refused the write of ${name} (HTTP ${response.status}).`);
 }
 
+/**
+ * Renames one archived document to `target` (`.json` included), moving the file on the server
+ * without rewriting it. Refuses (the archive answers 409) when `target` is already taken, and
+ * (404) when `name` is not there.
+ */
+export async function renameArchiveDocument(name: string, target: string, fetchImpl: typeof fetch = fetch): Promise<void> {
+  const response = await fetchImpl(`${BASE}/${encodeURIComponent(name)}/rename`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: target }),
+  });
+  if (!response.ok) throw new Error(`The archive refused the rename of ${name} to ${target} (HTTP ${response.status}).`);
+}
+
 /** Removes one archived document; removing what is not there removes nothing. */
 export async function removeArchiveDocument(name: string, fetchImpl: typeof fetch = fetch): Promise<void> {
   const response = await fetchImpl(`${BASE}/${encodeURIComponent(name)}`, { method: 'DELETE' });

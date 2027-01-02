@@ -61,6 +61,33 @@ class ArchiveApiTest(unittest.TestCase):
         status, data = self.request("GET", "/api/documents/308%20Win.json")
         self.assertEqual((status, data), (200, b'{"format": "x"}'))
 
+    def test_document_rename_moves_the_file(self):
+        status, _ = self.request("PUT", "/api/documents/vecchio.json", '{"format": "x"}')
+        self.assertEqual(status, 201)
+        status, data = self.request("POST", "/api/documents/vecchio.json/rename",
+                                    json.dumps({"name": "nuovo nome.json"}),
+                                    {"Content-Type": "application/json"})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data), {"name": "nuovo nome.json"})
+        status, data = self.request("GET", "/api/documents/nuovo%20nome.json")
+        self.assertEqual((status, data), (200, b'{"format": "x"}'))
+        status, _ = self.request("GET", "/api/documents/vecchio.json")
+        self.assertEqual(status, 404)
+
+    def test_document_rename_refuses_a_taken_name_and_a_missing_file(self):
+        self.request("PUT", "/api/documents/uno.json", "1")
+        self.request("PUT", "/api/documents/due.json", "2")
+        status, _ = self.request("POST", "/api/documents/uno.json/rename",
+                                 json.dumps({"name": "due.json"}), {"Content-Type": "application/json"})
+        self.assertEqual(status, 409)
+        status, _ = self.request("POST", "/api/documents/manca.json/rename",
+                                 json.dumps({"name": "tre.json"}), {"Content-Type": "application/json"})
+        self.assertEqual(status, 404)
+        status, _ = self.request("POST", "/api/documents/uno.json/rename",
+                                 json.dumps({"name": "no extension"}), {"Content-Type": "application/json"})
+        self.assertEqual(status, 400)
+        self.assertEqual(sorted(os.listdir(self.documents)), ["due.json", "uno.json"])
+
     def test_llm_proxy_forwards_with_the_server_key_and_forced_model(self):
         seen = {}
 

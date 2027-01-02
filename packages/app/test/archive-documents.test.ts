@@ -4,6 +4,7 @@ import {
   listArchiveDocuments,
   readArchiveDocument,
   removeArchiveDocument,
+  renameArchiveDocument,
   saveArchiveDocument,
   type ArchiveDocument,
 } from '../src/state/archive-documents.ts';
@@ -23,6 +24,17 @@ function fakeArchive() {
       }
       const text = files.get(name);
       return text === undefined ? respond(404, '{"error":"no document"}') : respond(200, text);
+    }
+    if (init.method === 'POST' && url.pathname.endsWith('/rename')) {
+      const target = (JSON.parse(String(init.body)) as { name?: string }).name;
+      if (!files.has(name)) return respond(404, '{"error":"no document"}');
+      if (typeof target !== 'string' || !target.endsWith('.json')) return respond(400, '{"error":"bad name"}');
+      if (target !== name && files.has(target)) return respond(409, '{"error":"name taken"}');
+      if (target !== name) {
+        files.set(target, files.get(name)!);
+        files.delete(name);
+      }
+      return respond(200, JSON.stringify({ name: target }));
     }
     if (init.method === 'DELETE') {
       files.delete(name);
@@ -94,5 +106,25 @@ describe('the documents client', () => {
   it('removing what is not there removes nothing', async () => {
     const archive = fakeArchive();
     await expect(removeArchiveDocument('manca.json', archive.fetchImpl)).resolves.toBeUndefined();
+  });
+
+  it('renames a document without changing its content', async () => {
+    const archive = fakeArchive();
+    await saveArchiveDocument('vecchio.json', '{"format":"gordons-legacy.load"}', archive.fetchImpl);
+    await renameArchiveDocument('vecchio.json', 'nuovo nome.json', archive.fetchImpl);
+    expect(await listArchiveDocuments(archive.fetchImpl)).toEqual([
+      { name: 'nuovo nome.json', size: '{"format":"gordons-legacy.load"}'.length, modified: '2026-12-30T00:00:00Z' },
+    ]);
+    expect(await readArchiveDocument('nuovo nome.json', archive.fetchImpl)).toBe('{"format":"gordons-legacy.load"}');
+    await expect(readArchiveDocument('vecchio.json', archive.fetchImpl)).rejects.toThrow(/HTTP 404/);
+  });
+
+  it('refuses a rename onto a name already taken, or of a file that is not there', async () => {
+    const archive = fakeArchive();
+    await saveArchiveDocument('uno.json', '1', archive.fetchImpl);
+    await saveArchiveDocument('due.json', '2', archive.fetchImpl);
+    await expect(renameArchiveDocument('uno.json', 'due.json', archive.fetchImpl)).rejects.toThrow(/HTTP 409/);
+    await expect(renameArchiveDocument('manca.json', 'tre.json', archive.fetchImpl)).rejects.toThrow(/HTTP 404/);
+    expect([...archive.files.keys()].sort()).toEqual(['due.json', 'uno.json']);
   });
 });

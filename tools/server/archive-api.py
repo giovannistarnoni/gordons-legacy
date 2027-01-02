@@ -28,6 +28,7 @@ $DOCUMENTS_DIR as a JSON file, and the app's Open-from-archive lists, reads, wri
     GET    /api/documents             → every file, as {name, size, modified}
     GET    /api/documents/<name>      → the file's text, or 404
     PUT    /api/documents/<name>      → write the file (the body is its text)
+    POST   /api/documents/<name>/rename → rename it (the body is {"name": "<new name>"})
     DELETE /api/documents/<name>      → remove it
 """
 
@@ -200,7 +201,34 @@ class ArchiveHandler(BaseHTTPRequestHandler):
         parts = _parts(self.path)
         if parts == ["api", "llm", "chat", "completions"]:
             return self._llm_chat()
+        if len(parts) == 4 and parts[1] == "documents" and parts[3] == "rename" and NAME.fullmatch(parts[2]):
+            return self._rename_document(parts[2])
         return self._json(404, {"error": "not found"})
+
+    def _rename_document(self, name: str):
+        """Renames one file in place: the bytes never move through the network, and a name already
+        taken is refused rather than overwritten."""
+        body, too_large = self._read_body()
+        if too_large:
+            return self._json(413, {"error": "the body is larger than the archive accepts"})
+        try:
+            payload = json.loads(body) if body is not None else None
+        except (ValueError, json.JSONDecodeError):
+            return self._json(400, {"error": "a JSON body is required"})
+        target = payload.get("name") if isinstance(payload, dict) else None
+        if not isinstance(target, str) or not NAME.fullmatch(target):
+            return self._json(400, {"error": "the new name must be a document name"})
+        if target == name:
+            return self._json(200, {"name": name})
+        with LOCK:
+            source = document_path(name)
+            if not os.path.isfile(source):
+                return self._json(404, {"error": "no document stored under that name"})
+            if os.path.exists(document_path(target)):
+                return self._json(409, {"error": "a document already has that name"})
+            os.rename(source, document_path(target))
+            _fsync_directory(DOCUMENTS_DIR)
+        return self._json(200, {"name": target})
 
     def _llm_chat(self):
         """Forwards one chat-completions request to the configured upstream, key server-side.
