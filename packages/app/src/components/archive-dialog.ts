@@ -61,7 +61,7 @@ export class ArchiveDialog extends LitElement {
   protected override render() {
     const { t } = this.context;
     return html`
-      <dialog aria-labelledby="archive-heading" @cancel=${(event: Event) => {
+      <dialog class="archive-dialog" aria-labelledby="archive-heading" @cancel=${(event: Event) => {
         event.preventDefault();
         this.close();
       }}>
@@ -97,7 +97,7 @@ export class ArchiveDialog extends LitElement {
                     <td class="number">${new Date(document.modified).toLocaleString()}</td>
                     <td>
                       ${this.editingName === document.name
-                        ? html`<button
+                        ? html`<span class="archive-actions"><button
                             class="rename-confirm"
                             aria-label=${t('archive.rename', { name: document.name })}
                             title=${t('archive.rename', { name: document.name })}
@@ -112,8 +112,8 @@ export class ArchiveDialog extends LitElement {
                             @click=${() => this.cancelRename()}
                           >
                             ${icon('close')}
-                          </button>`
-                        : html`<button
+                          </button></span>`
+                        : html`<span class="archive-actions"><button
                             class="rename"
                             aria-label=${t('archive.rename', { name: document.name })}
                             title=${t('archive.rename', { name: document.name })}
@@ -128,7 +128,7 @@ export class ArchiveDialog extends LitElement {
                             @click=${() => void this.removeDocument(document.name)}
                           >
                             ${icon('close')}
-                          </button>`}
+                          </button></span>`}
                     </td>
                   </tr>`)}
                 </tbody>

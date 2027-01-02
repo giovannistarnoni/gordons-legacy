@@ -2293,6 +2293,33 @@ main:has(.load-editor.concern-danger)::before {
   color: var(--warn-fg);
 }
 
+/* The archive dialog (archive-dialog.ts): wide enough for a file name, its date and both
+   row actions on one line. */
+dialog.archive-dialog {
+  width: min(48rem, calc(100vw - 2rem));
+  max-width: none;
+}
+
+.archive-dialog .rename-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* One row, never stacked: the rename and remove icons sit side by side, as the picker
+   tables do, whatever the file name's length. */
+.archive-actions {
+  display: inline-flex;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+
+.archive-actions button {
+  padding: 0.2rem 0.4rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+}
+
 /* The warehouse dialog (stock-dialog.ts): wide, scrollable inside. */
 dialog.stock-dialog {
   width: min(62rem, calc(100vw - 2rem));
