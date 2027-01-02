@@ -536,6 +536,7 @@ export const it: Messages = {
   'archive.rename': 'Rinomina {name}',
   'archive.renameHelp': 'Invio conferma; Esc annulla.',
   'archive.renameFailed': 'Il file non si può rinominare. Il nome potrebbe essere già in uso.',
+  'archive.libraryRenameFailed': 'Il file è stato rinominato, ma la voce in libreria non si è potuta rinominare.',
   'archive.remove': 'Togli {name}',
   'archive.refresh': 'Aggiorna',
   'archive.close': 'Chiudi',

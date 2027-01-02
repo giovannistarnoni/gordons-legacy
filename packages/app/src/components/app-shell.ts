@@ -26,7 +26,7 @@ import './compare-view.ts';
 import type { CalibratedLoad } from './measurements-view.ts';
 import './library-view.ts';
 import './load-editor.ts';
-import { Library, type LibraryEntry } from '../state/library.ts';
+import { entryForArchiveFile, Library, type LibraryEntry } from '../state/library.ts';
 import { EntryConflict } from '../state/entry-revision.ts';
 import { indexedDbStorage } from '../state/library-storage.ts';
 import { ComponentLibrary, type ComponentEntry } from '../state/components.ts';
@@ -379,6 +379,7 @@ export class AppShell extends LitElement {
         .context=${this.context}
         @close-dialog=${() => (this.archiveOpen = false)}
         @open-document=${(event: CustomEvent<string>) => void this.openArchivedDocument(event.detail)}
+        @rename-document=${(event: CustomEvent<{ from: string; to: string; name: string }>) => void this.renameArchivedDocument(event.detail)}
       ></gl-archive-dialog>
       <gl-settings-dialog .open=${this.settingsOpen} .context=${this.context}
         @close=${() => (this.settingsOpen = false)}></gl-settings-dialog>
@@ -1043,6 +1044,25 @@ export class AppShell extends LitElement {
       else this.openErrors = result.issues.filter((issue) => issue.severity === 'error').map((issue) => issue.message);
     } catch {
       this.openErrors = [this.context.t('archive.readFailed')];
+    }
+  }
+
+  /**
+   * Follows a file rename in the archive dialog with the library entry that archives under the
+   * old file name: same load, new name, at the revision read (a changed entry conflicts instead
+   * of being overwritten unseen). A file no entry archives under renames on its own. An open
+   * tab of the entry follows too, by its library id.
+   */
+  private async renameArchivedDocument({ from, name }: { from: string; to: string; name: string }): Promise<void> {
+    const entry = entryForArchiveFile(this.library.entries, from);
+    if (!entry) return;
+    try {
+      await this.library.save(name, entry.load, { id: entry.id, revision: entry.revision });
+      for (const document of this.store.documents) {
+        if (document.libraryId === entry.id) this.store.rename(document.id, name);
+      }
+    } catch {
+      this.openErrors = [this.context.t('archive.libraryRenameFailed')];
     }
   }
 

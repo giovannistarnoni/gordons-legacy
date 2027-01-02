@@ -163,7 +163,13 @@ export class ArchiveDialog extends LitElement {
     }
     try {
       await renameArchiveDocument(this.editingName, target);
+      const from = this.editingName;
       this.cancelRename();
+      // The file is renamed; the shell follows the rename with the library entry that
+      // archives under the old file name, so the two never drift apart.
+      this.dispatchEvent(new CustomEvent<{ from: string; to: string; name: string }>('rename-document', {
+        detail: { from, to: target, name: draft },
+      }));
       await this.reload();
     } catch {
       this.error = this.context.t('archive.renameFailed');

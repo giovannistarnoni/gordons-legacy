@@ -5,7 +5,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { summarizeLoad } from '../src/analysis/load-summary.ts';
 import { memoryStorage, type LibraryEntry } from '../src/state/library-storage.ts';
 import { EntryConflict } from '../src/state/entry-revision.ts';
-import { Library, shelves } from '../src/state/library.ts';
+import { entryForArchiveFile, Library, shelves } from '../src/state/library.ts';
 import { readBackup, writeBackup } from '../src/state/backup.ts';
 import { choosableFirearms, FirearmLibrary, newFirearm, type FirearmEntry } from '../src/state/firearms.ts';
 import { memoryStore } from '../src/state/indexed-db.ts';
@@ -42,6 +42,17 @@ describe('Library', () => {
     await library.save('Load, renamed', glock, saved);
     expect(library.entries).toHaveLength(1);
     expect(library.get(saved.id)?.name).toBe('Load, renamed');
+  });
+
+  test('finds the entry a documents-folder file belongs to, by the name it archives under', async () => {
+    const library = new Library(memoryStorage());
+    const plain = await library.save('308 Win 168gr', blackout);
+    const escaped = await library.save('a/b: c', glock);
+    expect(entryForArchiveFile(library.entries, '308 Win 168gr.json')?.id).toBe(plain.id);
+    expect(entryForArchiveFile(library.entries, 'a_2Fb_3A c.json')?.id).toBe(escaped.id);
+    expect(entryForArchiveFile(library.entries, 'a_b.json')).toBeUndefined();
+    expect(entryForArchiveFile(library.entries, 'nessuno.json')).toBeUndefined();
+    expect(entryForArchiveFile([], '308 Win 168gr.json')).toBeUndefined();
   });
 
   test('imports a folder of GRT files, naming entries after the files, and reports unreadable ones', async () => {

@@ -536,6 +536,7 @@ export const de: Messages = {
   'archive.rename': '{name} umbenennen',
   'archive.renameHelp': 'Eingabe bestätigt; Esc bricht ab.',
   'archive.renameFailed': 'Die Datei konnte nicht umbenannt werden. Der Name ist möglicherweise schon vergeben.',
+  'archive.libraryRenameFailed': 'Die Datei wurde umbenannt, aber ihr Bibliothekseintrag nicht.',
   'archive.remove': '{name} entfernen',
   'archive.refresh': 'Aktualisieren',
   'archive.close': 'Schließen',

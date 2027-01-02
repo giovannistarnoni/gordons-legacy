@@ -536,6 +536,7 @@ export const es: Messages = {
   'archive.rename': 'Renombrar {name}',
   'archive.renameHelp': 'Intro confirma; Escape cancela.',
   'archive.renameFailed': 'El archivo no se pudo renombrar. Es posible que el nombre ya esté en uso.',
+  'archive.libraryRenameFailed': 'El archivo se renombró, pero no su entrada en la biblioteca.',
   'archive.remove': 'Quitar {name}',
   'archive.refresh': 'Actualizar',
   'archive.close': 'Cerrar',

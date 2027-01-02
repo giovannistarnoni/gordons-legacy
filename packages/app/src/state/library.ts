@@ -1,4 +1,5 @@
 import { importGrtLoad, parseLoad, type Load } from '@gordons-legacy/formats';
+import { archiveFileName } from './archive-documents.ts';
 import type { LibraryEntry, LibraryStorage } from './library-storage.ts';
 import { EntryConflict, isRevision, newRevision } from './entry-revision.ts';
 import { storedReading } from './stored-reading.ts';
@@ -129,6 +130,17 @@ export class Library {
   private changed(): void {
     for (const listener of this.listeners) listener();
   }
+}
+
+/**
+ * The entry a documents-folder file belongs to: the one whose name archives under `fileName`
+ * (archive-documents.ts). Renaming that file renames this entry too, so the library and the
+ * folder never drift apart; a file no entry archives under (imported straight into the folder)
+ * has none, and its rename stays a file-only affair. The first match wins: two entries sharing
+ * a file name already overwrite each other's file.
+ */
+export function entryForArchiveFile(entries: readonly LibraryEntry[], fileName: string): LibraryEntry | undefined {
+  return entries.find((entry) => archiveFileName(entry.name) === fileName);
 }
 
 /** The date of a stored record, or '' when it has none. */

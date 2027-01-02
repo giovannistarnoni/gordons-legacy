@@ -538,6 +538,7 @@ export const en = {
   'archive.rename': 'Rename {name}',
   'archive.renameHelp': 'Enter confirms; Esc cancels.',
   'archive.renameFailed': 'The file could not be renamed. The name may already be taken.',
+  'archive.libraryRenameFailed': 'The file was renamed, but its library entry could not be renamed.',
   'archive.remove': 'Remove {name}',
   'archive.refresh': 'Refresh',
   'archive.close': 'Close',
