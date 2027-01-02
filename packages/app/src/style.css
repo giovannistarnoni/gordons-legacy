@@ -2480,12 +2480,26 @@ dialog.stock-item-dialog .stock-projectile-results {
 
 dialog.stock-item-dialog .stock-projectile-result {
   display: flex;
+  flex-wrap: nowrap;
   justify-content: space-between;
   gap: 1rem;
   text-align: left;
 }
 
+dialog.stock-item-dialog .stock-projectile-result strong,
 dialog.stock-item-dialog .stock-projectile-result span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+dialog.stock-item-dialog .stock-projectile-result strong {
+  flex: 1 1 auto;
+}
+
+dialog.stock-item-dialog .stock-projectile-result span {
+  flex: 0 1 auto;
   opacity: 0.75;
 }
 
