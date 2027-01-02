@@ -1,8 +1,10 @@
-import { seatingDepth, standardMaxPressures, type Load, type ProjectileBase, type StandardMaxPressures } from '@gordons-legacy/formats';
+import { PRIMER_TYPES, seatingDepth, standardMaxPressures, type Load, type Primer, type PrimerType, type ProjectileBase, type StandardMaxPressures } from '@gordons-legacy/formats';
 import { combustionChamber, guidedSeatingDepth, travelToMuzzle } from '@gordons-legacy/engine';
 import type { MessageKey } from '../i18n/i18n.ts';
 import type { QuantityKind } from '../units/units.ts';
 import type { UiContext } from '../components/context.ts';
+import { withPrimer } from './components.ts';
+import { primerTypeFor } from '../state/primer-types.ts';
 
 /**
  * The editable values of a load, grouped as in GRT's input panels. Each field says how to read its
@@ -140,6 +142,26 @@ const BASE_DIMENSIONS = [
   ['diameterB', 'field.baseDiameterB'],
 ] as const;
 
+/** A primer maker or product text field: a primer exists only once both are entered. */
+function primerIdentity(key: 'maker' | 'product', label: MessageKey): TextField {
+  return {
+    type: 'text',
+    label,
+    get: (load) => load.primer?.[key] ?? '',
+    set: (load, value) => {
+      const maker = key === 'maker' ? value.trim() : (load.primer?.maker ?? '');
+      const product = key === 'product' ? value.trim() : (load.primer?.product ?? '');
+      if (!maker || !product) return withPrimer(load, undefined);
+      const primer: Primer = {
+        ...(load.primer ?? { type: (primerTypeFor(load.cartridge.name) ?? 'large-rifle') as PrimerType }),
+        maker,
+        product,
+      };
+      return withPrimer(load, primer);
+    },
+  };
+}
+
 export const FIELD_GROUPS: FieldGroup[] = [
   {
     title: 'group.cartridge',
@@ -267,6 +289,33 @@ export const FIELD_GROUPS: FieldGroup[] = [
       partNumber('propellant', 'heatCapacityRatio', { help: 'help.heatCapacityRatio', label: 'field.heatCapacityRatio', kind: 'plain', decimals: 4, positive: true }),
       partNumber('propellant', 'grainDensity', { help: 'help.grainDensity', label: 'field.grainDensity', kind: 'density', positive: true }),
       partNumber('propellant', 'bulkDensity', { help: 'help.bulkDensity', label: 'field.bulkDensity', kind: 'density', positive: true }),
+    ],
+  },
+  {
+    title: 'group.primer',
+    summary: (load, { t }) =>
+      load.primer ? folded(`${load.primer.maker} ${load.primer.product}`.trim(), t(`primer.type.${load.primer.type}` as MessageKey)) : '',
+    fields: [
+      primerIdentity('maker', 'field.primerMaker'),
+      primerIdentity('product', 'field.primerProduct'),
+      {
+        type: 'choice',
+        label: 'field.primerType',
+        options: PRIMER_TYPES.map((type) => ({ value: type, label: `primer.type.${type}` as MessageKey })),
+        get: (load) => load.primer?.type ?? primerTypeFor(load.cartridge.name) ?? 'large-rifle',
+        set: (load, value) => (load.primer ? withPrimer(load, { ...load.primer, type: value as PrimerType }) : load),
+      },
+      {
+        type: 'text',
+        label: 'field.lot',
+        get: (load) => load.primer?.lot ?? '',
+        set: (load, value) => {
+          if (!load.primer) return load;
+          const lot = value.trim();
+          const { lot: _removed, ...primer } = load.primer;
+          return withPrimer(load, lot ? { ...primer, lot } : primer);
+        },
+      },
     ],
   },
   {

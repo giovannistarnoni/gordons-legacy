@@ -51,6 +51,27 @@ describe('saving and reading back', () => {
     expect(result.ok && result.value.propellant.calibration).toEqual(fitted.propellant.calibration);
   });
 
+  test('a recorded primer round-trips, and its absence is not an issue', () => {
+    const load = importedLoad('cc0/loads/327_Federal_Magnum_by_dpeppe01_2022.12.12.grtload');
+    const withPrimer: Load = { ...load, primer: { maker: 'CCI', product: '200', type: 'large-rifle', lot: '24A' } };
+    const result = parseLoad(serializeLoad(withPrimer));
+    expect(issues(result)).toEqual([]);
+    expect(result.ok && result.value.primer).toEqual(withPrimer.primer);
+    const plain = parseLoad(serializeLoad(load));
+    expect(issues(plain)).toEqual([]);
+    expect(plain.ok && 'primer' in plain.value).toBe(false);
+  });
+
+  test('a primer of an unknown pocket type is rejected', () => {
+    const result = parseLoad(
+      savedLoadWith((load) => {
+        load.primer = { maker: 'CCI', product: '200', type: 'huge-rifle' };
+      }),
+    );
+    expect(result.ok).toBe(false);
+    expect(issues(result)).toEqual(['error invalid-value primer.type']);
+  });
+
   test('saved files are indented and end with a newline', () => {
     const text = serializeLoad(importedLoad('cc0/loads/327_Federal_Magnum_by_dpeppe01_2022.12.12.grtload'));
     expect(text.startsWith('{\n  "format": "gordons-legacy.load",\n  "schemaVersion": 1,')).toBe(true);

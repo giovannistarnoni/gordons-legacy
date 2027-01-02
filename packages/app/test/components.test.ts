@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { importGrtLoad, importGrtProjectiles, importGrtPropellant, seatingDepth, type Load } from '@gordons-legacy/formats';
 import { expect, test } from 'vitest';
-import { withCaliber, withProjectile, withPropellant } from '../src/editor/components.ts';
+import { withCaliber, withPrimer, withProjectile, withPropellant } from '../src/editor/components.ts';
 
 const CC0 = join(import.meta.dirname, '../../formats/test/fixtures/cc0');
 const read = (path: string) => readFileSync(join(CC0, path), 'utf8');
@@ -30,6 +30,15 @@ test('another projectile keeps the overall length and the caliber\'s initial pre
   expect(swapped.cartridge.overallLength).toBe(original.cartridge.overallLength);
   expect(swapped.projectile.shotStartPressure).toBe(original.projectile.shotStartPressure);
   expect(seatingDepth(swapped)).toBeCloseTo(original.cartridge.caseLength + projectiles.value[0]!.length - original.cartridge.overallLength, 12);
+});
+
+test('recording a primer keeps the rest of the load, and removing it drops the field', () => {
+  const primer = { maker: 'CCI', product: '200', type: 'large-rifle' as const, lot: '24A' };
+  const recorded = withPrimer(load(), primer);
+  expect(recorded.primer).toEqual(primer);
+  expect(recorded.charge).toEqual(load().charge);
+  expect(recorded.propellant).toEqual(load().propellant);
+  expect('primer' in withPrimer(recorded, undefined)).toBe(false);
 });
 
 test("applying a load's own caliber definition gives back the GRT values it was filled from", () => {

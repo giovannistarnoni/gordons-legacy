@@ -13,6 +13,7 @@ const GROUP_ICONS: Partial<Record<string, IconName>> = {
   'group.barrel': 'barrel',
   'group.projectile': 'projectile',
   'group.propellant': 'propellant',
+  'group.primer': 'primer',
   'group.charge': 'charge',
 };
 

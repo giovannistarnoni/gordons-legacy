@@ -5,6 +5,7 @@ import type { ComponentInfo } from '../load/component-info.ts';
 import type { Charge, ImportOrigin, Ladder, Load, Note, Picture, ShotGroup } from '../load/load.ts';
 import { LOAD_FORMAT, LOAD_SCHEMA_VERSION, MAXIMUM_SHOT_GROUP_HITS } from '../load/load.ts';
 import type { MeasuredCharge, MeasurementSeries, Shot } from '../load/measurement.ts';
+import { PRIMER_TYPES, type Primer } from '../load/primer.ts';
 import type { Projectile, ProjectileBase } from '../load/projectile.ts';
 import type { GrtBurnModel, Propellant, PropellantCalibration } from '../load/propellant.ts';
 import type { FieldSpec, ShapeOf } from './shape.ts';
@@ -202,6 +203,13 @@ const propellant = {
   unmapped,
 } satisfies ShapeOf<Propellant>;
 
+const primer = {
+  maker: 'string',
+  product: 'string',
+  type: { oneOf: PRIMER_TYPES },
+  lot: optionalString,
+} satisfies ShapeOf<Primer>;
+
 const charge = { mass: 'positive', temperature: 'positive' } satisfies ShapeOf<Charge>;
 
 const ladder = { steps: { integerBetween: [2, MAXIMUM_LADDER_STEPS] }, massStep: 'positive' } satisfies ShapeOf<Ladder>;
@@ -264,6 +272,7 @@ const load = {
   barrel: { object: barrel },
   projectile: { object: projectile },
   propellant: { object: propellant },
+  primer: { optional: { object: primer } },
   charge: { object: charge },
   ladder: { optional: { object: ladder } },
   measurements: { arrayOf: { object: measurementSeries } },

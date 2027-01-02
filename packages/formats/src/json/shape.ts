@@ -17,6 +17,7 @@ export type FieldSpec =
   | 'integer'
   /** A whole number within bounds, both included. */
   | { integerBetween: [number, number] }
+  | { oneOf: readonly string[] }
   | { optional: FieldSpec }
   | { literal: string | number }
   | { object: Shape }
@@ -58,6 +59,9 @@ export function checkValue(value: unknown, spec: FieldSpec, path: string, log: I
   if (spec === 'stringRecord') {
     const valid = isPlainObject(value) && Object.values(value).every((item) => typeof item === 'string');
     return expect(valid, value, 'an object of strings', path, log);
+  }
+  if ('oneOf' in spec) {
+    return expect(typeof value === 'string' && spec.oneOf.includes(value), value, `one of ${spec.oneOf.map((option) => JSON.stringify(option)).join(', ')}`, path, log);
   }
   if ('integerBetween' in spec) {
     const [low, high] = spec.integerBetween;

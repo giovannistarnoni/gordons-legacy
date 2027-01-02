@@ -27,6 +27,7 @@ export {
 } from './load/load.ts';
 export { ladderChargeMasses } from './load/ladder.ts';
 export type { MeasuredCharge, MeasurementSeries, Shot } from './load/measurement.ts';
+export { PRIMER_TYPES, type Primer, type PrimerType } from './load/primer.ts';
 export type { Projectile, ProjectileBase } from './load/projectile.ts';
 export type { GrtBurnModel, Propellant, PropellantCalibration } from './load/propellant.ts';
 

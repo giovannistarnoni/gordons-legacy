@@ -1,8 +1,14 @@
-import type { CaliberDefinition, Load, Projectile, Propellant } from '@gordons-legacy/formats';
+import type { CaliberDefinition, Load, Primer, Projectile, Propellant } from '@gordons-legacy/formats';
 
 /** The load with another powder. The charge mass and temperature stay as they were. */
 export function withPropellant(load: Load, propellant: Propellant): Load {
   return { ...load, propellant };
+}
+
+/** The load with a primer recorded, or with the primer removed when `primer` is undefined. */
+export function withPrimer(load: Load, primer: Primer | undefined): Load {
+  const { primer: _removed, ...rest } = load;
+  return primer === undefined ? rest : { ...rest, primer };
 }
 
 /**

@@ -3,9 +3,10 @@ import type { PrimerType } from './inventory.ts';
 /**
  * The primer models the app knows, by maker and product, each with the pocket type it fits.
  * This is factual catalogue data (maker listings), not load data: a primer's type decides only
- * whether it fits a cartridge's pocket, never a safe charge. The load format carries no primer,
- * so a model here is advisory only — it fills the warehouse entry's type and ranks shelf
- * primers in recommendations; it is never written into a load.
+ * whether it fits a cartridge's pocket, never a safe charge. A model here fills the warehouse
+ * entry's type and ranks shelf primers in recommendations, and the load editor offers these
+ * models when the user records the primer a load was worked up with; recording it changes no
+ * simulation number.
  */
 export interface PrimerModel {
   maker: string;

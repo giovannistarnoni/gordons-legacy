@@ -1,6 +1,7 @@
 import type { Barrel } from './barrel.ts';
 import type { Cartridge } from './cartridge.ts';
 import type { MeasurementSeries } from './measurement.ts';
+import type { Primer } from './primer.ts';
 import type { Projectile } from './projectile.ts';
 import type { Propellant } from './propellant.ts';
 
@@ -19,6 +20,8 @@ export interface Load {
   barrel: Barrel;
   projectile: Projectile;
   propellant: Propellant;
+  /** The primer the load was worked up with. Descriptive only; absent when not recorded. */
+  primer?: Primer;
   charge: Charge;
   /** A series of charges simulated together, when enabled. */
   ladder?: Ladder;

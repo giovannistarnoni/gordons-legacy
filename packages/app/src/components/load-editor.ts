@@ -1,12 +1,13 @@
 
-import type { CaliberDefinition, Load, Projectile, Propellant } from '@gordons-legacy/formats';
+import type { CaliberDefinition, Load, Primer, Projectile, Propellant } from '@gordons-legacy/formats';
 import { html, LitElement, nothing } from 'lit';
 import { icon } from '../icons/icons.ts';
 import type { ComponentEntry, ComponentLibrary } from '../state/components.ts';
-import { withCaliber, withProjectile, withPropellant } from '../editor/components.ts';
+import { withCaliber, withPrimer, withProjectile, withPropellant } from '../editor/components.ts';
 import './charge-synthesis-view.ts';
 import './cartridge-designer.ts';
 import './component-picker.ts';
+import './primer-picker.ts';
 import type { Review } from '../analysis/review.ts';
 import { ReviewClient } from '../analysis/review-client.ts';
 import { FIELD_GROUPS } from '../editor/fields.ts';
@@ -52,7 +53,7 @@ export class LoadEditor extends LitElement {
   /** Titles of the groups folded away; the shell keeps them with the settings. */
   declare foldedGroups: string[];
   /** The component being chosen, if the picker is open. */
-  declare picking: 'propellant' | 'projectile' | 'caliber' | undefined;
+  declare picking: 'propellant' | 'projectile' | 'caliber' | 'primer' | undefined;
   /** Whether the cartridge designer is open. */
   declare designing: boolean;
   /**
@@ -134,7 +135,7 @@ export class LoadEditor extends LitElement {
           )}
           <gl-notes-panel .load=${this.load} .context=${this.context}></gl-notes-panel>
           <gl-shot-groups-panel .load=${this.load} .context=${this.context}></gl-shot-groups-panel>
-          ${this.components
+          ${this.components && this.picking !== 'primer'
             ? html`<gl-component-picker
                 .kind=${this.picking}
                 .load=${this.load}
@@ -147,6 +148,16 @@ export class LoadEditor extends LitElement {
                 @close=${() => (this.picking = undefined)}
               ></gl-component-picker>`
             : nothing}
+          <gl-primer-picker
+            .open=${this.picking === 'primer'}
+            .load=${this.load}
+            .context=${this.context}
+            @choose-primer=${(event: CustomEvent<Primer | undefined>) => {
+              this.emit(withPrimer(this.load, event.detail));
+              this.picking = undefined;
+            }}
+            @close=${() => (this.picking = undefined)}
+          ></gl-primer-picker>
           <gl-cartridge-designer
             .open=${this.designing}
             .load=${this.load}
@@ -186,8 +197,14 @@ export class LoadEditor extends LitElement {
     `;
   }
 
-  /** A button above the powder and projectile groups to choose another one from the component library. */
+  /** A button above the powder, projectile and primer groups to choose another one. */
   private renderComponentChoice(group: string) {
+    if (group === 'group.primer') {
+      const { t } = this.context;
+      return html`<button class="component-choice" title=${t('components.choosePrimer')} aria-label=${t('components.choosePrimer')} @click=${() => (this.picking = 'primer')}>
+        ${icon('search')} ${t('components.chooseShort')}
+      </button>`;
+    }
     const kinds = { 'group.propellant': 'propellant', 'group.projectile': 'projectile', 'group.cartridge': 'caliber' } as const;
     const kind = kinds[group as keyof typeof kinds];
     if (!kind || !this.components) return nothing;

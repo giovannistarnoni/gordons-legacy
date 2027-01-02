@@ -1,4 +1,6 @@
-import type { Load } from '@gordons-legacy/formats';
+import { PRIMER_TYPES, type Load, type PrimerType } from '@gordons-legacy/formats';
+
+export { PRIMER_TYPES, type PrimerType };
 import type { RecordStore } from './indexed-db.ts';
 import { EntryConflict, isRevision, newRevision } from './entry-revision.ts';
 import { storedReading } from './stored-reading.ts';
@@ -14,11 +16,6 @@ import { newUuid } from './uuid.ts';
 export type StockKind = 'powder' | 'primer' | 'projectile' | 'case';
 
 export const STOCK_KINDS: readonly StockKind[] = ['powder', 'primer', 'projectile', 'case'];
-
-/** Primer pocket size and strength: the type a cartridge's primer pocket takes. */
-export type PrimerType = 'large-rifle' | 'small-rifle' | 'large-pistol' | 'small-pistol' | 'large-rifle-magnum' | 'small-rifle-magnum';
-
-export const PRIMER_TYPES: readonly PrimerType[] = ['large-rifle', 'small-rifle', 'large-pistol', 'small-pistol', 'large-rifle-magnum', 'small-rifle-magnum'];
 
 /** One thing on the shelf. */
 export interface StockItem {
