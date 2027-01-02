@@ -1,13 +1,14 @@
 import type { Load } from '@gordons-legacy/formats';
 import { html, LitElement, nothing } from 'lit';
-import { batchUses, type StockItem, type Use } from '../state/inventory.ts';
+import { batchUses, itemsInKindOrder, type StockItem, type Use } from '../state/inventory.ts';
 import { displayUnit, formatNumber, parseNumber } from '../units/units.ts';
 import type { UiContext } from './context.ts';
 
 /**
  * Records a batch of a load (issues #10, #21): how many rounds, and what came off the shelf. The powder
  * and projectile named like the load's are ticked with what the batch used; primers and cases, which a
- * load does not name, are ticked by hand at one a round. Fires `use-stock` with the uses and the round
+ * load does not name, are ticked by hand at one a round. The items are listed in category order
+ * (powder, primer, projectile, case), by name within a kind. Fires `use-stock` with the uses and the round
  * count, and `close`; the shell sets `busy` while it writes, and closes the dialog only once the write
  * succeeded. The shell also writes the diary record of the batch made.
  */
@@ -67,7 +68,7 @@ export class BatchDialog extends LitElement {
     const rounds = this.rounds();
     if (!this.batch || rounds === undefined) return [];
     const matched = new Map(batchUses(this.batch.load, rounds, this.items).map((use) => [use.id, use.amount]));
-    return this.items
+    return itemsInKindOrder(this.items)
       .filter((item) => this.ticked.has(item.id))
       .map((item) => ({ id: item.id, amount: matched.get(item.id) ?? (item.kind === 'powder' ? rounds * this.batch!.load.charge.mass : rounds) }));
   }
@@ -92,7 +93,7 @@ export class BatchDialog extends LitElement {
         <fieldset>
           <legend>${t('stock.uses')}</legend>
           ${this.items.length === 0 ? html`<p class="empty-message">${t('stock.empty')}</p>` : nothing}
-          ${this.items.map((item) => {
+          ${itemsInKindOrder(this.items).map((item) => {
             const amount = uses.get(item.id);
             const shown = amount === undefined ? '' : item.kind === 'powder' ? `${formatNumber(powderUnit.fromSi(amount), powderUnit.decimals + 1, this.context.language)} ${powderUnit.symbol}` : String(amount);
             return html`<label class="batch-use">

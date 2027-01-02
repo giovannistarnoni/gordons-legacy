@@ -208,6 +208,17 @@ export function filterStock(items: readonly StockItem[], text: string, kind: Sto
       .join(' ').toLowerCase().includes(word)));
 }
 
+/**
+ * Items in category order (`STOCK_KINDS`: powder, primer, projectile, case), by name within a
+ * kind. A batch records what a load uses category by category, so the list is shown that way
+ * whatever order the items were added to the shelf in. The input order is left untouched.
+ */
+export function itemsInKindOrder(items: readonly StockItem[]): StockItem[] {
+  return [...items].sort((a, b) =>
+    STOCK_KINDS.indexOf(a.kind) - STOCK_KINDS.indexOf(b.kind)
+    || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+}
+
 /** Lower case, letters and digits only, to match `Hodgdon H4350` with `hodgdon h-4350`. */
 function key(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]/g, '');

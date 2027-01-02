@@ -4,7 +4,7 @@ import { exampleLoad } from '../src/state/example-load.ts';
 import { FirearmLibrary, newFirearm, type FirearmEntry } from '../src/state/firearms.ts';
 import { memoryStore } from '../src/state/indexed-db.ts';
 import { EntryConflict } from '../src/state/entry-revision.ts';
-import { batchUses, checkStockItem, filterStock, Inventory, lowStock, stockTotals, type StockItem } from '../src/state/inventory.ts';
+import { batchUses, checkStockItem, filterStock, Inventory, itemsInKindOrder, lowStock, stockTotals, type StockItem } from '../src/state/inventory.ts';
 import { Library } from '../src/state/library.ts';
 import { memoryStorage } from '../src/state/library-storage.ts';
 
@@ -93,6 +93,19 @@ describe('the stock', () => {
       { kind: 'case', items: 1, total: 20 },
     ]);
     expect(stockTotals([]).every((total) => total.items === 0 && total.total === 0)).toBe(true);
+  });
+
+  it('orders items by category, then by name, without touching the input order', () => {
+    const items: StockItem[] = [
+      { id: '1', kind: 'case', name: 'Lapua .308', quantity: 20, updatedAt: '' },
+      { id: '2', kind: 'projectile', name: 'Sierra 168', quantity: 100, updatedAt: '' },
+      { id: '3', kind: 'powder', name: 'N140', quantity: 1.25, updatedAt: '' },
+      { id: '4', kind: 'primer', name: 'Federal 210', quantity: 500, updatedAt: '' },
+      { id: '5', kind: 'powder', name: 'S070-02', quantity: 0.5, updatedAt: '' },
+      { id: '6', kind: 'primer', name: 'CCI 200', quantity: 1000, updatedAt: '' },
+    ];
+    expect(itemsInKindOrder(items).map((item) => item.id)).toEqual(['3', '5', '6', '4', '2', '1']);
+    expect(items.map((item) => item.id)).toEqual(['1', '2', '3', '4', '5', '6']);
   });
 
   it('lists what is at or below its low-stock level', async () => {
